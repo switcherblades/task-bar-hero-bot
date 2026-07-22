@@ -1,0 +1,119 @@
+"""State for synthesizing items and protecting against deadlocks."""
+import time
+import sys
+import os
+
+# Ensure we can import from the parent directory when running/testing locally
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from state_machine import BotState, Controller
+import config
+
+class StateSynthesis(BotState):
+    """Synthesis state: tries to free stash space via synthesis, detects deadlocks."""
+    
+    def __init__(self, controller: Controller):
+        super().__init__(controller)
+
+    def enter(self):
+        self.controller.ui.update_status("Synthesizing")
+        print("Entered Synthesis State: Attempting to synthesize items to clear stash space.")
+
+    def synthesize_category(self, category_name: str) -> bool:
+        """
+        Attempts to synthesize items for a specific category.
+        
+        Args:
+            category_name (str): The filename of the category to click.
+            
+        Returns:
+            bool: True if synthesis was successful, False if it failed.
+        """
+        print(f"Synthesizing category: {category_name}...")
+        
+        # Locate and click the category dropdown menu
+        if self.controller.vision.find_and_click('dropdown_btn.png', confidence=config.CONFIDENCE):
+            time.sleep(0.3)
+        else:
+            print("Error: Could not find dropdown menu ('dropdown_btn.png'). Synthesis aborted.")
+            return False
+            
+        # Locate and click the specific category_name (e.g., 'cat_equipment.png')
+        if self.controller.vision.find_and_click(category_name, confidence=config.CONFIDENCE):
+            time.sleep(0.3)
+        else:
+            print(f"Warning: Could not find category '{category_name}'. Proceeding anyway.")
+
+        # Locate and click 'auto_fill_btn.png'
+        if self.controller.vision.find_and_click('auto_fill_btn.png', confidence=config.CONFIDENCE):
+            time.sleep(0.5)
+        else:
+            print("Warning: Could not find 'auto_fill_btn.png'. Proceeding anyway.")
+            
+        # 9-Slot Verification Check
+        empty_slot_present = self.controller.vision.is_image_present('cube_empty_slot.png', confidence=0.8)
+        
+        if empty_slot_present:
+            print("Not enough items (9 slots not full). Synthesis aborted for this category.")
+            # Click back arrow to cancel
+            if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
+                time.sleep(0.5)
+            return False
+        else:
+            print("9 slots are full. Proceeding with synthesis.")
+            # Click synthesize button
+            if self.controller.vision.find_and_click('synthesize_blue_btn.png', confidence=config.CONFIDENCE):
+                # Wait 1.0 seconds for the animation to complete
+                time.sleep(1.0)
+                
+                # Navigate back from the result screen to the main menu
+                print("Synthesis complete. Navigating back to main menu...")
+                if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
+                    time.sleep(0.5)
+            return True
+
+    def ensure_level_range(self):
+        """Ensures that the correct level range (Lv.65~80) is selected."""
+        print("Checking if correct level range is selected...")
+        
+        # Check if the correct level is already selected
+        if self.controller.vision.is_image_present('level_65_80_selected.png', confidence=config.CONFIDENCE):
+            print("Correct level range (Lv.65~80) is already selected.")
+            return
+            
+        print("Incorrect level range detected. Attempting to select Lv.65~80...")
+        
+        # Attempt to find and click the dropdown arrow
+        if self.controller.vision.find_and_click('level_dropdown_arrow.png', confidence=config.CONFIDENCE):
+            time.sleep(0.3)
+            
+            # Attempt to find and click the specific list item
+            if self.controller.vision.find_and_click('level_65_80_item.png', confidence=config.CONFIDENCE):
+                time.sleep(0.3)
+                print("Successfully selected Lv.65~80 level range.")
+            else:
+                print("Warning: Could not find 'level_65_80_item.png' in the dropdown.")
+        else:
+            print("Warning: Could not find 'level_dropdown_arrow.png'.")
+
+    def execute(self):
+        # 0. Ensure the correct level range is selected first
+        self.ensure_level_range()
+        
+        # 1. Synthesize equipment (Highest Priority within Synthesis)
+        equip_success = self.synthesize_category('cat_equipment.png')
+        
+        if equip_success:
+            print("Equipment synthesized successfully. Returning to LOOTING priority.")
+            self.controller.change_state("STATE_LOOTING")
+            return
+            
+        # 2. Synthesize materials ONLY if equipment fails
+        mat_success = self.synthesize_category('cat_materials.png')
+        
+        # 3. Always return to LOOTING after Synthesis state finishes or fails
+        print("Synthesis cycle complete or failed. Returning to LOOTING priority.")
+        self.controller.change_state("STATE_LOOTING")
+
+    def exit(self):
+        print("Exiting Synthesis State.")

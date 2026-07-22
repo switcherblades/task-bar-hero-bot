@@ -1,0 +1,133 @@
+"""Application entry point for the game automation bot."""
+import time
+import sys
+import keyboard
+import pyautogui
+import logging
+import traceback
+from state_machine import Controller, BotState
+from ui_overlay import OverlayUI
+import config
+from states.state_looting import StateLooting
+from states.state_stashing import StateStashing
+from states.state_synthesis import StateSynthesis
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    handlers=[
+        logging.FileHandler("bot.log"),
+        logging.StreamHandler(sys.stdout)
+    ]
+)
+
+# Global flags
+is_paused = True
+is_running = True
+
+# Failsafe: Move mouse to any corner of the screen to abort the script
+pyautogui.FAILSAFE = True
+
+def setup_hotkeys():
+    """Sets up global hotkeys for pausing and exiting the bot."""
+    
+    def toggle_pause():
+        global is_paused
+        is_paused = not is_paused
+        logging.info(f"Bot {'paused' if is_paused else 'resumed'}.")
+
+    def hard_exit():
+        global is_running
+        is_running = False
+        logging.info("Exiting bot...")
+
+    keyboard.add_hotkey('F8', toggle_pause)
+    keyboard.add_hotkey('F9', hard_exit)
+    logging.info("Hotkeys setup: F8 (Start/Pause), F9 (Exit)")
+
+class IdleState(BotState):
+    """A simple idle state for when the bot is initialized but not doing anything."""
+    
+    def enter(self):
+        self.controller.ui.update_status("Idle")
+        logging.info("Entered Idle State")
+
+    def execute(self):
+        # We can perform background checks or just idle here
+        time.sleep(config.DELAY_BETWEEN_ACTIONS)
+
+    def exit(self):
+        logging.info("Exiting Idle State")
+
+def run_bot():
+    """Main thread function to run the bot loop."""
+    global is_paused, is_running
+    
+    logging.info("Initializing Bot Framework...")
+    controller = Controller()
+    
+    # Initialize and register states
+    controller.register_state("STATE_LOOTING", StateLooting(controller))
+    controller.register_state("STATE_STASHING", StateStashing(controller))
+    controller.register_state("STATE_SYNTHESIS", StateSynthesis(controller))
+    
+    # Set an initial idle state
+    initial_state = IdleState(controller)
+    controller.change_state(initial_state)
+    
+    setup_hotkeys()
+    
+    logging.info("Bot initialized. Press F8 to start.")
+    controller.ui.update_status("Paused (Press F8)")
+    
+    was_paused = True
+    
+    try:
+        while is_running:
+            # We must call update on the UI to keep the Tkinter window responsive
+            controller.ui.root.update()
+            
+            if not is_paused:
+                # Thread-safe edge detection for unpausing
+                if was_paused:
+                    was_paused = False
+                    # Explicitly transition into the first working state when unpaused
+                    controller.change_state("STATE_LOOTING")
+                    
+                # Normal execution tick
+                controller.tick()
+                time.sleep(config.DELAY_BETWEEN_ACTIONS)
+            else:
+                was_paused = True
+                # Maintain the paused status on UI
+                if controller.ui.status_label.cget("text") != "Status: Paused (Press F8)":
+                    controller.ui.update_status("Paused (Press F8)")
+                time.sleep(0.1) # Short sleep to prevent high CPU usage when paused
+                
+    except KeyboardInterrupt:
+        logging.info("Keyboard interrupt received.")
+    finally:
+        logging.info("Shutting down controller...")
+        controller.shutdown()
+        keyboard.unhook_all()
+
+def main():
+    while True:
+        try:
+            # Ensure global flags are reset for a clean start
+            global is_paused, is_running
+            is_paused = True
+            is_running = True
+            
+            run_bot()
+            
+            # If run_bot exits normally (e.g., F9 pressed), break the supervisor loop
+            break
+            
+        except Exception as e:
+            logging.exception("Bot crashed with an error:")
+            logging.info("Restarting bot in 5 seconds...")
+            time.sleep(5)
+
+if __name__ == "__main__":
+    main()

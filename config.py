@@ -1,0 +1,41 @@
+"""Configuration settings for the bot."""
+from dataclasses import dataclass
+from typing import Dict
+
+CONFIDENCE: float = 0.7
+DELAY_BETWEEN_ACTIONS: float = 0.3
+DEBUG_MODE: bool = True
+
+@dataclass
+class Images:
+    """Store filenames of template images."""
+    BLUE_CHEST: str = 'blue_chest.png'
+    HERO_ROW3_LAST_SLOT: str = 'hero_row3_last_slot.png'
+    DROPDOWN_BTN: str = 'dropdown_btn.png'
+    LEVEL_65_80_SELECTED: str = 'level_65_80_selected.png'
+    LEVEL_DROPDOWN_ARROW: str = 'level_dropdown_arrow.png'
+    LEVEL_65_80_ITEM: str = 'level_65_80_item.png'
+    SORT_BTN: str = 'sort_btn.png'
+    STASH_ALL_BTN: str = 'stash_all_btn.png'
+    TAB_1: str = 'tab_1.png'
+    TAB_2: str = 'tab_2.png'
+    TAB_3: str = 'tab_3.png'
+    STASH_TAB3_MID_SLOT_EMPTY: str = 'stash_tab3_mid_slot_empty.png'
+    CUBE_EMPTY_SLOT: str = 'cube_empty_slot.png'
+    # Add other image filenames here
+
+IMAGES: Dict[str, str] = {
+    'blue_chest': Images.BLUE_CHEST,
+    'hero_row3_last_slot': Images.HERO_ROW3_LAST_SLOT,
+    'dropdown_btn': Images.DROPDOWN_BTN,
+    'level_65_80_selected': Images.LEVEL_65_80_SELECTED,
+    'level_dropdown_arrow': Images.LEVEL_DROPDOWN_ARROW,
+    'level_65_80_item': Images.LEVEL_65_80_ITEM,
+    'sort_btn': Images.SORT_BTN,
+    'stash_all_btn': Images.STASH_ALL_BTN,
+    'tab_1': Images.TAB_1,
+    'tab_2': Images.TAB_2,
+    'tab_3': Images.TAB_3,
+    'stash_tab3_mid_slot_empty': Images.STASH_TAB3_MID_SLOT_EMPTY,
+    'cube_empty_slot': Images.CUBE_EMPTY_SLOT,
+}
