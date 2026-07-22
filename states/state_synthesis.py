@@ -51,7 +51,7 @@ class StateSynthesis(BotState):
             print("Warning: Could not find 'auto_fill_btn.png'. Proceeding anyway.")
             
         # 9-Slot Verification Check
-        empty_slot_present = self.controller.vision.is_image_present('cube_empty_slot.png', confidence=0.8)
+        empty_slot_present = self.controller.vision.is_image_present('cube_empty_slot.png', confidence=0.98, grayscale=False)
         
         if empty_slot_present:
             print("Not enough items (9 slots not full). Synthesis aborted for this category.")
@@ -63,11 +63,11 @@ class StateSynthesis(BotState):
             print("9 slots are full. Proceeding with synthesis.")
             # Click synthesize button
             if self.controller.vision.find_and_click('synthesize_blue_btn.png', confidence=config.CONFIDENCE):
-                # Wait 1.0 seconds for the animation to complete
-                time.sleep(1.0)
+                # Wait 2.0 seconds for the synthesis animation to complete
+                time.sleep(2.0)
                 
-                # Navigate back from the result screen to the main menu
-                print("Synthesis complete. Navigating back to main menu...")
+                # Navigate back from the result screen to clear it
+                print("Synthesis complete. Navigating back to clear result screen...")
                 if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
                     time.sleep(0.5)
             return True
