@@ -44,33 +44,36 @@ class StateSynthesis(BotState):
         else:
             print(f"Warning: Could not find category '{category_name}'. Proceeding anyway.")
 
-        # Locate and click 'auto_fill_btn.png'
-        if self.controller.vision.find_and_click('auto_fill_btn.png', confidence=config.CONFIDENCE):
-            time.sleep(0.5)
-        else:
-            print("Warning: Could not find 'auto_fill_btn.png'. Proceeding anyway.")
-            
-        # 9-Slot Verification Check
-        empty_slot_present = self.controller.vision.is_image_present('cube_empty_slot.png', confidence=0.98, grayscale=False)
-        
-        if empty_slot_present:
-            print("Not enough items (9 slots not full). Synthesis aborted for this category.")
-            # Click back arrow to cancel
-            if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
+        while True:
+            # Locate and click 'auto_fill_btn.png'
+            if self.controller.vision.find_and_click('auto_fill_btn.png', confidence=config.CONFIDENCE):
                 time.sleep(0.5)
-            return False
-        else:
-            print("9 slots are full. Proceeding with synthesis.")
-            # Click synthesize button
-            if self.controller.vision.find_and_click('synthesize_blue_btn.png', confidence=config.CONFIDENCE):
-                # Wait 2.0 seconds for the synthesis animation to complete
-                time.sleep(2.0)
+            else:
+                print("Warning: Could not find 'auto_fill_btn.png'. Breaking loop.")
+                break
                 
-                # Navigate back from the result screen to clear it
-                print("Synthesis complete. Navigating back to clear result screen...")
+            # 9-Slot Verification Check
+            empty_slot_present = self.controller.vision.is_image_present('cube_empty_slot.png', confidence=0.98, grayscale=False)
+            
+            if empty_slot_present:
+                print("Not enough items (9 slots not full). Synthesis exhausted for this category.")
+                # Click back arrow to cancel
                 if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
                     time.sleep(0.5)
-            return True
+                break
+            else:
+                print("9 slots are full. Proceeding with synthesis.")
+                # Click synthesize button
+                if self.controller.vision.find_and_click('synthesize_blue_btn.png', confidence=config.CONFIDENCE):
+                    # Wait 2.0 seconds for the synthesis animation to complete
+                    time.sleep(2.0)
+                    
+                    # Navigate back from the result screen to clear it
+                    print("Synthesis complete. Navigating back to clear result screen...")
+                    if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
+                        time.sleep(0.5)
+        
+        return True
 
     def ensure_level_range(self):
         """Ensures that the correct level range (Lv.65~80) is selected."""
@@ -100,19 +103,16 @@ class StateSynthesis(BotState):
         # 0. Ensure the correct level range is selected first
         self.ensure_level_range()
         
-        # 1. Synthesize equipment (Highest Priority within Synthesis)
-        equip_success = self.synthesize_category('cat_equipment.png')
+        # 1. Synthesize equipment until exhausted
+        print("Starting synthesis for equipment...")
+        self.synthesize_category('cat_equipment.png')
         
-        if equip_success:
-            print("Equipment synthesized successfully. Returning to LOOTING priority.")
-            self.controller.change_state("STATE_LOOTING")
-            return
-            
-        # 2. Synthesize materials ONLY if equipment fails
-        mat_success = self.synthesize_category('cat_materials.png')
+        # 2. Synthesize materials until exhausted
+        print("Starting synthesis for materials...")
+        self.synthesize_category('cat_materials.png')
         
-        # 3. Always return to LOOTING after Synthesis state finishes or fails
-        print("Synthesis cycle complete or failed. Returning to LOOTING priority.")
+        # 3. Always return to LOOTING after Synthesis state finishes
+        print("Synthesis cycle complete. Returning to LOOTING priority.")
         self.controller.change_state("STATE_LOOTING")
 
     def exit(self):
