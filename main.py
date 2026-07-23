@@ -126,6 +126,8 @@ def main():
             
         except Exception as e:
             logging.exception("Bot crashed with an error:")
+            logging.info("Cleaning up hotkeys before restart...")
+            keyboard.unhook_all()
             logging.info("Restarting bot in 5 seconds...")
             time.sleep(5)
 

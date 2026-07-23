@@ -2,6 +2,8 @@
 import time
 import sys
 import os
+import pyautogui
+import logging
 
 # Ensure we can import from the parent directory when running/testing locally
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -17,18 +19,31 @@ class StateLooting(BotState):
         self.last_inventory_check_time = 0.0
         # Inventory check interval between 2 to 3 seconds
         self.inventory_check_interval = 2.5 
+        self.last_action_time = time.time()
 
     def enter(self):
         self.controller.ui.update_status("Looting")
-        print("Entered Looting State: Starting to farm chests.")
+        logging.info("Entered Looting State: Starting to farm chests.")
 
     def execute(self):
+        current_time = time.time()
+        
         # 1. Farming: Search for and click chests
-        self.controller.vision.find_and_click('blue_chest.png', confidence=config.CONFIDENCE)
-        self.controller.vision.find_and_click('brown_chest.png', confidence=config.CONFIDENCE)
+        clicked_blue = self.controller.vision.find_and_click('blue_chest.png', confidence=config.CONFIDENCE)
+        clicked_brown = self.controller.vision.find_and_click('brown_chest.png', confidence=config.CONFIDENCE)
+        
+        if clicked_blue or clicked_brown:
+            self.last_action_time = current_time
+            
+        # Anti-AFK Check
+        if current_time - self.last_action_time > 45:
+            logging.info("Anti-AFK wake up triggered.")
+            pyautogui.moveRel(0, 5)
+            pyautogui.moveRel(0, -5)
+            pyautogui.press('shift')
+            self.last_action_time = current_time
         
         # 2. Inventory Monitoring: Non-blocking periodic check
-        current_time = time.time()
         if current_time - self.last_inventory_check_time >= self.inventory_check_interval:
             self.last_inventory_check_time = current_time
             
@@ -42,11 +57,11 @@ class StateLooting(BotState):
             # 4. State Transition
             # If the empty slot is NOT present, it means an item is occupying it.
             if not is_empty_slot_present:
-                print("Inventory appears to be full (last slot occupied).")
+                logging.info("Inventory appears to be full (last slot occupied).")
                 # Trigger transition to the Stashing state.
                 # Note: Depending on your Controller's exact implementation of change_state, 
                 # you might pass a string (as in the prompt example) or instantiate the state class directly.
                 self.controller.change_state("STATE_STASHING")
 
     def exit(self):
-        print("Exiting Looting State: Finished farming.")
+        logging.info("Exiting Looting State: Finished farming.")
