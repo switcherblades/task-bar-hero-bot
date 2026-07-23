@@ -87,7 +87,7 @@ class VisionManager:
             print(f"Error finding image {image_name}: {e}")
             return False
 
-    def is_image_present(self, image_name: str, confidence: Optional[float] = None, grayscale: bool = False) -> bool:
+    def is_image_present(self, image_name: str, confidence: Optional[float] = None, grayscale: bool = False, region: Optional[Tuple[int, int, int, int]] = None) -> bool:
         """
         Checks if the image is currently on the screen.
         
@@ -95,6 +95,7 @@ class VisionManager:
             image_name (str): The filename of the image template.
             confidence (Optional[float]): Confidence threshold for matching. Uses config default if None.
             grayscale (bool): If True, converts image to grayscale before matching (helps with color variations).
+            region (Optional[Tuple[int, int, int, int]]): The region to search in (left, top, width, height).
             
         Returns:
             bool: True if image is present, False otherwise.
@@ -104,7 +105,7 @@ class VisionManager:
             
         image_path = f"{self.image_dir}{image_name}"
         try:
-            box = pyautogui.locateOnScreen(image_path, confidence=confidence, grayscale=grayscale)
+            box = pyautogui.locateOnScreen(image_path, confidence=confidence, grayscale=grayscale, region=region)
             if box is not None:
                 self._draw_debug_box(box, image_name)
                 return True

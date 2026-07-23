@@ -48,10 +48,15 @@ class StateLooting(BotState):
             self.last_inventory_check_time = current_time
             
             # 3. Full Inventory Trigger
-            # Check if the empty slot is still visible
+            # Calculate the central third of the screen
+            screen_w, screen_h = pyautogui.size()
+            center_region = (int(screen_w * 0.33), 0, int(screen_w * 0.33), screen_h)
+
+            # Check if the empty slot is still visible within the central region
             is_empty_slot_present = self.controller.vision.is_image_present(
                 'hero_row3_last_slot_empty.png', 
-                confidence=config.CONFIDENCE
+                confidence=config.CONFIDENCE,
+                region=center_region
             )
             
             # 4. State Transition
