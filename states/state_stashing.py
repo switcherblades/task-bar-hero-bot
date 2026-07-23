@@ -62,7 +62,10 @@ class StateStashing(BotState):
         )
         
         # State Transition based on capacity
-        if is_space_available:
+        if self.controller.maintenance_mode:
+            print("Maintenance mode active. Forcing synthesis.")
+            self.controller.change_state("STATE_SYNTHESIS")
+        elif is_space_available:
             print("Stash has free space. Returning to looting.")
             self.controller.change_state("STATE_LOOTING")
         else:

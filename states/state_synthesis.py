@@ -113,6 +113,7 @@ class StateSynthesis(BotState):
         
         # 3. Always return to LOOTING after Synthesis state finishes
         print("Synthesis cycle complete. Returning to LOOTING priority.")
+        self.controller.maintenance_mode = False
         self.controller.change_state("STATE_LOOTING")
 
     def exit(self):

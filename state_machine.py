@@ -42,6 +42,7 @@ class Controller:
         self.ui = OverlayUI()
         self.current_state: Optional[BotState] = None
         self.state_factory = {}
+        self.maintenance_mode = False
         
         self.ui.update_status("Controller Ready")
 

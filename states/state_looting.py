@@ -20,6 +20,7 @@ class StateLooting(BotState):
         # Inventory check interval between 2 to 3 seconds
         self.inventory_check_interval = 2.5 
         self.last_action_time = time.time()
+        self.last_maintenance_time = time.time()
 
     def enter(self):
         self.controller.ui.update_status("Looting")
@@ -42,6 +43,13 @@ class StateLooting(BotState):
             pyautogui.moveRel(0, -5)
             pyautogui.press('shift')
             self.last_action_time = current_time
+            
+        if current_time - self.last_maintenance_time > 3600:
+            logging.info("Starting hourly maintenance cycle.")
+            self.controller.maintenance_mode = True
+            self.last_maintenance_time = current_time
+            self.controller.change_state("STATE_STASHING")
+            return
         
         # 2. Inventory Monitoring: Non-blocking periodic check
         if current_time - self.last_inventory_check_time >= self.inventory_check_interval:
