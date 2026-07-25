@@ -4,6 +4,7 @@ import sys
 import os
 import pyautogui
 import logging
+import random
 
 # Ensure we can import from the parent directory when running/testing locally
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -21,6 +22,8 @@ class StateLooting(BotState):
         self.inventory_check_interval = 2.5 
         self.last_action_time = time.time()
         self.last_maintenance_time = time.time()
+        self.last_hard_click_time = time.time()
+        self.next_hard_click_interval = random.randint(300, 600)
 
     def enter(self):
         self.controller.ui.update_status("Looting")
@@ -43,6 +46,13 @@ class StateLooting(BotState):
             pyautogui.moveRel(0, -5)
             pyautogui.press('shift')
             self.last_action_time = current_time
+            
+        # Hard UI Click Anti-AFK Check
+        if current_time - self.last_hard_click_time > self.next_hard_click_interval:
+            logging.info("Performing hard UI click to keep game engine awake.")
+            self.controller.vision.find_and_click('hero_title.png', confidence=0.8)
+            self.last_hard_click_time = current_time
+            self.next_hard_click_interval = random.randint(300, 600)
             
         if current_time - self.last_maintenance_time > 3600:
             logging.info("Starting hourly maintenance cycle.")
