@@ -86,5 +86,8 @@ class StateLooting(BotState):
                 # you might pass a string (as in the prompt example) or instantiate the state class directly.
                 self.controller.change_state("STATE_STASHING")
 
+        # Throttle CPU usage
+        time.sleep(0.2)
+
     def exit(self):
         logging.info("Exiting Looting State: Finished farming.")

@@ -94,6 +94,9 @@ class Controller:
             self.ui.root.update()
             time.sleep(config.DELAY_BETWEEN_ACTIONS)
 
+        # Tiny safety sleep to prevent CPU pinning
+        time.sleep(0.01)
+
     def shutdown(self):
         """Shuts down the controller and its components."""
         if self.current_state:
