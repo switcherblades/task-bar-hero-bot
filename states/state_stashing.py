@@ -49,10 +49,9 @@ class StateStashing(BotState):
             print("Warning: Could not find or click 'stash_all_btn.png'. Proceeding anyway.")
 
     def execute(self):
-        # Sequentially process all three tabs
-        tabs_to_process = ['tab_1.png', 'tab_2.png', 'tab_3.png']
-        for tab in tabs_to_process:
-            self.process_tab(tab)
+        # Sequentially process all seven tabs
+        for i in range(1, 8):
+            self.process_tab(f'tab_{i}.png')
             
         # Capacity Check on the 3rd tab
         print("Checking stash capacity in tab 3...")
