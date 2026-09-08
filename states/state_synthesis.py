@@ -76,26 +76,26 @@ class StateSynthesis(BotState):
         return True
 
     def ensure_level_range(self):
-        """Ensures that the correct level range (Lv.65~80) is selected."""
+        """Ensures that the correct level range (Lv.80_90) is selected."""
         print("Checking if correct level range is selected...")
         
         # Check if the correct level is already selected
-        if self.controller.vision.is_image_present('level_65_80_selected.png', confidence=config.CONFIDENCE):
-            print("Correct level range (Lv.65~80) is already selected.")
+        if self.controller.vision.is_image_present('level_80_90_selected.png', confidence=config.CONFIDENCE):
+            print("Correct level range (Lv.80_90) is already selected.")
             return
             
-        print("Incorrect level range detected. Attempting to select Lv.65~80...")
+        print("Incorrect level range detected. Attempting to select Lv.80_90...")
         
         # Attempt to find and click the dropdown arrow
         if self.controller.vision.find_and_click('level_dropdown_arrow.png', confidence=config.CONFIDENCE):
             time.sleep(0.3)
             
             # Attempt to find and click the specific list item
-            if self.controller.vision.find_and_click('level_65_80_item.png', confidence=config.CONFIDENCE):
+            if self.controller.vision.find_and_click('level_80_90_item.png', confidence=config.CONFIDENCE):
                 time.sleep(0.3)
-                print("Successfully selected Lv.65~80 level range.")
+                print("Successfully selected Lv.80_90 level range.")
             else:
-                print("Warning: Could not find 'level_65_80_item.png' in the dropdown.")
+                print("Warning: Could not find 'level_80_90_item.png' in the dropdown.")
         else:
             print("Warning: Could not find 'level_dropdown_arrow.png'.")
 

@@ -48,7 +48,40 @@ class StateStashing(BotState):
         else:
             print("Warning: Could not find or click 'stash_all_btn.png'. Proceeding anyway.")
 
+    def lock_valuable_items(self):
+        """
+        Dynamically loads images from images/materials_to_lock/ and alt-clicks them
+        to lock them before they get stashed or synthesized.
+        """
+        import glob
+        lock_dir = os.path.join(self.controller.vision.image_dir, 'materials_to_lock')
+        if not os.path.exists(lock_dir):
+            print(f"Directory {lock_dir} does not exist. Skipping item locking.")
+            return
+
+        # Fetch all .png files
+        images_to_lock = glob.glob(os.path.join(lock_dir, '*.png'))
+        if not images_to_lock:
+            print(f"No images found in {lock_dir}. Skipping item locking.")
+            return
+
+        print(f"Starting to lock {len(images_to_lock)} valuable item types...")
+        
+        for image_path in images_to_lock:
+            print(f"Locking instances of {os.path.basename(image_path)}...")
+            # Keep alt-clicking until no more unlocked instances of this item are found
+            while True:
+                success = self.controller.vision.find_and_alt_click(image_path, confidence=0.8)
+                if success:
+                    # Give UI time to render the padlock before scanning again
+                    time.sleep(0.3)
+                else:
+                    break
+
     def execute(self):
+        # Lock valuable items first before moving them to stash
+        self.lock_valuable_items()
+        
         # Sequentially process all seven tabs
         for i in range(1, 8):
             self.process_tab(f'tab_{i}.png')

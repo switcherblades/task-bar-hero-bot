@@ -12,9 +12,9 @@ class Images:
     BLUE_CHEST: str = 'blue_chest.png'
     HERO_ROW3_LAST_SLOT: str = 'hero_row3_last_slot.png'
     DROPDOWN_BTN: str = 'dropdown_btn.png'
-    LEVEL_65_80_SELECTED: str = 'level_65_80_selected.png'
+    LEVEL_80_90_SELECTED: str = 'level_80_90_selected.png'
     LEVEL_DROPDOWN_ARROW: str = 'level_dropdown_arrow.png'
-    LEVEL_65_80_ITEM: str = 'level_65_80_item.png'
+    LEVEL_80_90_ITEM: str = 'level_80_90_item.png'
     SORT_BTN: str = 'sort_btn.png'
     STASH_ALL_BTN: str = 'stash_all_btn.png'
     TAB_1: str = 'tab_1.png'
@@ -28,9 +28,9 @@ IMAGES: Dict[str, str] = {
     'blue_chest': Images.BLUE_CHEST,
     'hero_row3_last_slot': Images.HERO_ROW3_LAST_SLOT,
     'dropdown_btn': Images.DROPDOWN_BTN,
-    'level_65_80_selected': Images.LEVEL_65_80_SELECTED,
+    'level_80_90_selected': Images.LEVEL_80_90_SELECTED,
     'level_dropdown_arrow': Images.LEVEL_DROPDOWN_ARROW,
-    'level_65_80_item': Images.LEVEL_65_80_ITEM,
+    'level_80_90_item': Images.LEVEL_80_90_ITEM,
     'sort_btn': Images.SORT_BTN,
     'stash_all_btn': Images.STASH_ALL_BTN,
     'tab_1': Images.TAB_1,

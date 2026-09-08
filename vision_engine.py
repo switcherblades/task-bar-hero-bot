@@ -87,6 +87,31 @@ class VisionManager:
             print(f"Error finding image {image_name}: {e}")
             return False
 
+    def find_and_alt_click(self, image_path: str, confidence: float = 0.8, grayscale: bool = False, region: Optional[Tuple[int, int, int, int]] = None) -> bool:
+        """
+        Searches for the template by path, then holds ALT and clicks its center.
+        Does NOT automatically prepend self.image_dir to image_path.
+        """
+        try:
+            box = pyautogui.locateOnScreen(image_path, confidence=confidence, grayscale=grayscale, region=region)
+            if box is not None:
+                self._draw_debug_box(box, os.path.basename(image_path))
+                
+                # Get the center of the bounding box
+                center_x, center_y = pyautogui.center(box)
+                try:
+                    pyautogui.keyDown('alt')
+                    pyautogui.click(center_x, center_y, duration=0.15)
+                finally:
+                    pyautogui.keyUp('alt')
+                return True
+            return False
+        except pyautogui.ImageNotFoundException:
+            return False
+        except Exception as e:
+            print(f"Error finding/alt-clicking image {image_path}: {e}")
+            return False
+
     def is_image_present(self, image_name: str, confidence: Optional[float] = None, grayscale: bool = False, region: Optional[Tuple[int, int, int, int]] = None) -> bool:
         """
         Checks if the image is currently on the screen.
