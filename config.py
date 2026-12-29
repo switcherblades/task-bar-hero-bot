@@ -5,6 +5,8 @@ from typing import Dict
 CONFIDENCE: float = 0.7
 DELAY_BETWEEN_ACTIONS: float = 0.3
 DEBUG_MODE: bool = True
+STASH_INTERVAL: int = 120  # seconds of looting between stash runs
+MAX_SYNTHESIS_PER_CATEGORY: int = 50
 
 @dataclass
 class Images:

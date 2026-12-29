@@ -52,6 +52,22 @@ class VisionManager:
         except Exception as e:
             print(f"Debug image rendering failed: {e}")
 
+    def _locate(self, image_path: str, confidence: float, grayscale: bool = False) -> Optional[Tuple[int, int, int, int]]:
+        """Returns the best match as (left, top, width, height), or None if it scores below confidence."""
+        # locateOnScreen returns the first match, which confuses look-alikes such as the stash tab numbers
+        template = cv2.imread(image_path)
+        if template is None:
+            raise FileNotFoundError(image_path)
+        screen = cv2.cvtColor(np.array(pyautogui.screenshot()), cv2.COLOR_RGB2BGR)
+        if grayscale:
+            template = cv2.cvtColor(template, cv2.COLOR_BGR2GRAY)
+            screen = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
+        _, score, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(screen, template, cv2.TM_CCOEFF_NORMED))
+        if score < confidence:
+            return None
+        height, width = template.shape[:2]
+        return (x, y, width, height)
+
     def find_and_click(self, image_name: str, confidence: Optional[float] = None, offset_x: int = 0, offset_y: int = 0, grayscale: bool = False) -> bool:
         """
         Searches for the template, clicks its center with optional offsets.
@@ -71,7 +87,7 @@ class VisionManager:
             
         image_path = f"{self.image_dir}{image_name}"
         try:
-            box = pyautogui.locateOnScreen(image_path, confidence=confidence, grayscale=grayscale)
+            box = self._locate(image_path, confidence, grayscale)
             if box is not None:
                 self._draw_debug_box(box, image_name)
                 
@@ -81,38 +97,11 @@ class VisionManager:
                 pyautogui.click(center_x + offset_x, center_y + offset_y, duration=0.15)
                 return True
             return False
-        except pyautogui.ImageNotFoundException:
-            return False
         except Exception as e:
             print(f"Error finding image {image_name}: {e}")
             return False
 
-    def find_and_alt_click(self, image_path: str, confidence: float = 0.8, grayscale: bool = False, region: Optional[Tuple[int, int, int, int]] = None) -> bool:
-        """
-        Searches for the template by path, then holds ALT and clicks its center.
-        Does NOT automatically prepend self.image_dir to image_path.
-        """
-        try:
-            box = pyautogui.locateOnScreen(image_path, confidence=confidence, grayscale=grayscale, region=region)
-            if box is not None:
-                self._draw_debug_box(box, os.path.basename(image_path))
-                
-                # Get the center of the bounding box
-                center_x, center_y = pyautogui.center(box)
-                try:
-                    pyautogui.keyDown('alt')
-                    pyautogui.click(center_x, center_y, duration=0.15)
-                finally:
-                    pyautogui.keyUp('alt')
-                return True
-            return False
-        except pyautogui.ImageNotFoundException:
-            return False
-        except Exception as e:
-            print(f"Error finding/alt-clicking image {image_path}: {e}")
-            return False
-
-    def is_image_present(self, image_name: str, confidence: Optional[float] = None, grayscale: bool = False, region: Optional[Tuple[int, int, int, int]] = None) -> bool:
+    def is_image_present(self, image_name: str, confidence: Optional[float] = None, grayscale: bool = False) -> bool:
         """
         Checks if the image is currently on the screen.
         
@@ -120,7 +109,6 @@ class VisionManager:
             image_name (str): The filename of the image template.
             confidence (Optional[float]): Confidence threshold for matching. Uses config default if None.
             grayscale (bool): If True, converts image to grayscale before matching (helps with color variations).
-            region (Optional[Tuple[int, int, int, int]]): The region to search in (left, top, width, height).
             
         Returns:
             bool: True if image is present, False otherwise.
@@ -130,12 +118,10 @@ class VisionManager:
             
         image_path = f"{self.image_dir}{image_name}"
         try:
-            box = pyautogui.locateOnScreen(image_path, confidence=confidence, grayscale=grayscale, region=region)
+            box = self._locate(image_path, confidence, grayscale)
             if box is not None:
                 self._draw_debug_box(box, image_name)
                 return True
-            return False
-        except pyautogui.ImageNotFoundException:
             return False
         except Exception as e:
             print(f"Error finding image {image_name}: {e}")

@@ -44,7 +44,8 @@ class StateSynthesis(BotState):
         else:
             print(f"Warning: Could not find category '{category_name}'. Proceeding anyway.")
 
-        while True:
+        # Capped so a synthesis that never consumes its items cannot loop forever
+        for _ in range(config.MAX_SYNTHESIS_PER_CATEGORY):
             # Locate and click 'auto_fill_btn.png'
             if self.controller.vision.find_and_click('auto_fill_btn.png', confidence=config.CONFIDENCE):
                 time.sleep(0.5)
@@ -72,6 +73,11 @@ class StateSynthesis(BotState):
                     print("Synthesis complete. Navigating back to clear result screen...")
                     if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
                         time.sleep(0.5)
+                else:
+                    print("Warning: Could not find 'synthesize_blue_btn.png'. Breaking loop.")
+                    if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
+                        time.sleep(0.5)
+                    break
         
         return True
 

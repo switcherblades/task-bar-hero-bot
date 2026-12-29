@@ -1,4 +1,4 @@
-"""State for farming (looting) and monitoring inventory."""
+"""State for farming (looting) and periodically emptying the inventory."""
 import time
 import sys
 import os
@@ -13,19 +13,17 @@ from state_machine import BotState, Controller
 import config
 
 class StateLooting(BotState):
-    """Looting state: finds chests and checks if inventory is full."""
+    """Looting state: finds chests and stashes the inventory on a timer."""
     
     def __init__(self, controller: Controller):
         super().__init__(controller)
-        self.last_inventory_check_time = 0.0
-        # Inventory check interval between 2 to 3 seconds
-        self.inventory_check_interval = 2.5 
         self.last_action_time = time.time()
         self.last_maintenance_time = time.time()
         self.last_hard_click_time = time.time()
         self.next_hard_click_interval = random.randint(300, 600)
 
     def enter(self):
+        self.last_stash_time = time.time()
         self.controller.ui.update_status("Looting")
         logging.info("Entered Looting State: Starting to farm chests.")
 
@@ -61,30 +59,10 @@ class StateLooting(BotState):
             self.controller.change_state("STATE_STASHING")
             return
         
-        # 2. Inventory Monitoring: Non-blocking periodic check
-        if current_time - self.last_inventory_check_time >= self.inventory_check_interval:
-            self.last_inventory_check_time = current_time
-            
-            # 3. Full Inventory Trigger
-            # Calculate the central third of the screen
-            screen_w, screen_h = pyautogui.size()
-            center_region = (int(screen_w * 0.33), 0, int(screen_w * 0.33), screen_h)
-
-            # Check if the empty slot is still visible within the central region
-            is_empty_slot_present = self.controller.vision.is_image_present(
-                'hero_row3_last_slot_empty.png', 
-                confidence=config.CONFIDENCE,
-                region=center_region
-            )
-            
-            # 4. State Transition
-            # If the empty slot is NOT present, it means an item is occupying it.
-            if not is_empty_slot_present:
-                logging.info("Inventory appears to be full (last slot occupied).")
-                # Trigger transition to the Stashing state.
-                # Note: Depending on your Controller's exact implementation of change_state, 
-                # you might pass a string (as in the prompt example) or instantiate the state class directly.
-                self.controller.change_state("STATE_STASHING")
+        # 2. Stash on a timer: spotting a full inventory by image gave constant false alarms
+        if current_time - self.last_stash_time >= config.STASH_INTERVAL:
+            logging.info("Stash interval reached.")
+            self.controller.change_state("STATE_STASHING")
 
         # Throttle CPU usage
         time.sleep(0.2)
