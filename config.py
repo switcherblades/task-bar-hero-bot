@@ -5,9 +5,11 @@ from typing import Dict
 CONFIDENCE: float = 0.7
 DELAY_BETWEEN_ACTIONS: float = 0.3
 DEBUG_MODE: bool = True
-STASH_INTERVAL: int = 120  # seconds of looting between stash runs
-FULL_INVENTORY_INTERVAL: int = 30  # shortest gap between stash runs while the inventory is full
+STASH_AT_ITEMS: int = 15  # stash once this many of the 21 inventory slots are taken
+STASH_INTERVAL: int = 600  # seconds of looting before stashing fewer items than that
+MIN_STASH_INTERVAL: int = 30  # shortest gap between stash runs, in case the stash cannot take the items
 MAX_SYNTHESIS_PER_CATEGORY: int = 50
+VIRTUAL_SCREEN: str = ':9'  # where game_view.py shows the game
 GAME_TITLE: str = 'TaskBarHero'  # the bot only looks and clicks inside this window
 
 @dataclass

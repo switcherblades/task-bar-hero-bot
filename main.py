@@ -1,14 +1,24 @@
 """Application entry point for the game automation bot."""
+import os
 import time
 import sys
-import keyboard
-import pyautogui
 import logging
 import traceback
+import config
+
+if sys.platform.startswith('linux'):
+    import x11_hotkeys as keyboard
+else:
+    import keyboard
+
+if '--virtual' in sys.argv:
+    # After the hotkeys module, which listens on the user's screen, and before pyautogui, which connects at once
+    os.environ['DISPLAY'] = config.VIRTUAL_SCREEN
+
+import pyautogui
 from state_machine import Controller, BotState
 from ui_overlay import OverlayUI
 from vision_engine import BotInterrupted
-import config
 from states.state_looting import StateLooting
 from states.state_stashing import StateStashing
 from states.state_synthesis import StateSynthesis

@@ -172,11 +172,26 @@ class VisionManager:
             print(f"Error finding image {image_name}: {e}")
             return False
 
-    def is_inventory_full(self) -> bool:
-        """Checks whether the last inventory slot is taken. False if the hero panel is not visible."""
-        box = self._locate(f"{self.image_dir}hero_title.png", 0.8)
+    def _count_items(self, title: str, offset_x: int, offset_y: int, columns: int, rows: int) -> Optional[int]:
+        """Counts taken slots in a grid at a fixed offset from a panel title. None if the panel is not visible."""
+        box = self._locate(f"{self.image_dir}{title}", 0.9)
         if box is None:
-            return False
-        # The last slot sits at a fixed offset from the title; an empty one is almost black (max 24, items 229+)
-        slot = pyautogui.screenshot(region=(box[0] + 150, box[1] + 286, 29, 29))
-        return bool(np.array(slot).max() > 100)
+            return None
+        # Slots are 40 px apart; the middle of an empty one is almost black (max 72, items 229+)
+        area = (box[0] + offset_x, box[1] + offset_y, 40 * columns, 40 * rows)
+        slots = np.array(pyautogui.screenshot(region=area))
+        return sum(bool(slots[y:y + 29, x:x + 29].max() > 150)
+                   for y in range(0, 40 * rows, 40) for x in range(0, 40 * columns, 40))
+
+    def inventory_count(self) -> Optional[int]:
+        """Number of items in the 21 inventory slots, or None if the hero panel is not visible."""
+        return self._count_items('hero_title.png', -90, 206, 7, 3)
+
+    def cube_count(self) -> Optional[int]:
+        """Number of items in the 9 cube slots, or None if the cube is not open."""
+        return self._count_items('cube_title.png', -19, 126, 3, 3)
+
+    def close_popups(self) -> bool:
+        """Closes the known windows that block the game. Never confirms a window it does not recognise."""
+        return (self.find_and_click('offline_rewards.png', confidence=0.9, offset_y=264)
+                or self.find_and_click('server_error.png', confidence=0.9, offset_y=105))

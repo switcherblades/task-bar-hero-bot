@@ -30,6 +30,10 @@ class StateLooting(BotState):
     def execute(self):
         current_time = time.time()
         
+        if self.controller.vision.close_popups():
+            logging.info("Closed a popup.")
+            time.sleep(0.5)
+        
         # 1. Farming: Search for and click chests
         clicked_blue = self.controller.vision.find_and_click('blue_chest.png', confidence=config.CONFIDENCE)
         clicked_brown = self.controller.vision.find_and_click('brown_chest.png', confidence=config.CONFIDENCE)
@@ -59,12 +63,13 @@ class StateLooting(BotState):
             self.controller.change_state("STATE_STASHING")
             return
         
-        # 2. Stash on a timer, or sooner if the inventory is full
+        # 2. Stash when enough items have piled up, or on a slow timer
         since_stash = current_time - self.last_stash_time
-        if since_stash >= config.STASH_INTERVAL or (
-                since_stash >= config.FULL_INVENTORY_INTERVAL and self.controller.vision.is_inventory_full()):
-            logging.info("Time to stash the inventory.")
-            self.controller.change_state("STATE_STASHING")
+        if since_stash >= config.MIN_STASH_INTERVAL:
+            items = self.controller.vision.inventory_count()
+            if since_stash >= config.STASH_INTERVAL or (items or 0) >= config.STASH_AT_ITEMS:
+                logging.info(f"Time to stash the inventory ({items} items).")
+                self.controller.change_state("STATE_STASHING")
 
         # Throttle CPU usage
         time.sleep(0.2)

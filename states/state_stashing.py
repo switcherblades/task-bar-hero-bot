@@ -49,12 +49,14 @@ class StateStashing(BotState):
             print("Warning: Could not find or click 'stash_all_btn.png'. Proceeding anyway.")
 
     def execute(self):
-        # Sequentially process all seven tabs
+        # Go through the tabs until the inventory is empty
         for i in range(1, 8):
+            if self.controller.vision.inventory_count() == 0:
+                break
             self.process_tab(f'tab_{i}.png')
             
-        # Items left in the inventory after all seven tabs mean the stash is full
-        is_space_available = not self.controller.vision.is_inventory_full()
+        # Many items left in the inventory after all seven tabs mean the stash is full
+        is_space_available = (self.controller.vision.inventory_count() or 0) < config.STASH_AT_ITEMS
         
         # State Transition based on capacity
         if self.controller.maintenance_mode:

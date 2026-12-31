@@ -56,9 +56,8 @@ This project is a State Machine-based automation bot built in Python, using Comp
    ```
 
 4. **Running the Bot**:
-   The `keyboard` library needs elevated privileges to read global key events from `/dev/input`. You must run the bot with `sudo`, and use `-E` to preserve your virtual environment path:
    ```bash
-   sudo -E venv/bin/python main.py
+   venv/bin/python main.py
    ```
 
 5. **Optional: game in its own scalable window**:
@@ -68,7 +67,7 @@ This project is a State Machine-based automation bot built in Python, using Comp
    ```
    Set the game's Steam launch options to `DISPLAY=:9 %command%`, start the game, then start the bot on the same screen:
    ```bash
-   sudo -E DISPLAY=:9 venv/bin/python main.py
+   venv/bin/python main.py --virtual
    ```
    Clear the launch options to get the game back on the desktop.
 

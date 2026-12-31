@@ -69,24 +69,50 @@ class VisionTest(unittest.TestCase):
         with patch.object(vision, "_draw_debug_box"), fake_screen(cv2.imread("images/tab_3.png"), (0, 0, 21, 17)), patch("pyautogui.click", side_effect=pyautogui.FailSafeException):
             self.assertRaises(pyautogui.FailSafeException, vision.find_and_click, "tab_3.png")
 
-    def test_inventory_full_reads_last_slot(self):
+    def test_counts_inventory_items(self):
         hero = cv2.imread("images/test_hero_full.png")
         region = (0, 0, hero.shape[1], hero.shape[0])
         with fake_screen(hero, region):
-            self.assertTrue(VisionManager().is_inventory_full())
-        hero[327:356, 265:294] = cv2.imread("images/hero_row3_last_slot_empty.png")
+            self.assertEqual(VisionManager().inventory_count(), 21)
+        empty = cv2.imread("images/hero_row3_last_slot_empty.png")
+        hero[327:356, 265:294] = hero[247:276, 25:54] = empty
         with fake_screen(hero, region):
-            self.assertFalse(VisionManager().is_inventory_full())
+            self.assertEqual(VisionManager().inventory_count(), 19)
         with fake_screen(np.zeros_like(hero), region):
-            self.assertFalse(VisionManager().is_inventory_full())
+            self.assertIsNone(VisionManager().inventory_count())
+
+    def test_counts_cube_items(self):
+        title = cv2.imread("images/cube_title.png")
+        screen = np.full((300, 200, 3), 18, np.uint8)
+        screen[10:32, 40:110] = title
+        for filled in range(10):
+            with fake_screen(screen, (0, 0, 200, 300)):
+                self.assertEqual(VisionManager().cube_count(), filled)
+            if filled < 9:
+                y, x = 136 + 40 * (filled // 3), 21 + 40 * (filled % 3)
+                screen[y + 5:y + 20, x + 5:x + 20] = 230
+
+    def test_closes_only_known_popups(self):
+        error = cv2.imread("images/errorConfirm.png")
+        other = error.copy()
+        other[80:145, 15:250] = 25  # same window, different message
+        for screen, clicks in ((error, 1), (other, 0)):
+            vision = VisionManager()
+            with patch.object(vision, "_draw_debug_box"), fake_screen(screen, (0, 0, 265, 230)), patch("pyautogui.click") as click:
+                self.assertEqual(vision.close_popups(), bool(clicks))
+            self.assertEqual(click.call_count, clicks)
+            if clicks:
+                x, y = click.call_args.args
+                self.assertTrue(90 < x < 168 and 182 < y < 208, (x, y))  # inside the Confirm button
 
 
 @patch("time.sleep")
 class StateTest(unittest.TestCase):
-    def controller(self, find_and_click, full=False):
+    def controller(self, find_and_click, items=0, cube=9):
         self.states = []
         return SimpleNamespace(
-            vision=SimpleNamespace(find_and_click=find_and_click, is_image_present=lambda *a, **k: False, is_inventory_full=lambda: full),
+            vision=SimpleNamespace(find_and_click=find_and_click, is_image_present=lambda *a, **k: False, close_popups=lambda: False,
+                                   inventory_count=lambda: items() if callable(items) else items, cube_count=lambda: cube() if callable(cube) else cube),
             ui=SimpleNamespace(update_status=lambda text: None),
             change_state=self.states.append,
             maintenance_mode=False,
@@ -111,19 +137,36 @@ class StateTest(unittest.TestCase):
             state.execute()
         self.assertEqual(self.states, ["STATE_STASHING"])
 
-    def test_full_inventory_is_stashed_before_the_interval(self, _):
-        state = StateLooting(self.controller(lambda name, **k: False, full=True))
-        state.enter()
-        state.execute()
-        self.assertEqual(self.states, [])
-        with patch("time.time", return_value=time.time() + config.FULL_INVENTORY_INTERVAL + 1):
-            state.execute()
-        self.assertEqual(self.states, ["STATE_STASHING"])
+    def test_stashes_early_only_with_enough_items(self, _):
+        for items, expected in ((config.STASH_AT_ITEMS, ["STATE_STASHING"]), (config.STASH_AT_ITEMS - 1, []), (None, [])):
+            state = StateLooting(self.controller(lambda name, **k: False, items))
+            state.enter()
+            with patch("time.time", return_value=time.time() + config.MIN_STASH_INTERVAL + 1):
+                state.execute()
+            self.assertEqual(self.states, expected)
+
+    def test_stops_at_the_tab_that_took_everything(self, _):
+        clicks, counts = [], iter([5, 2, 0, 0])
+        StateStashing(self.controller(lambda name, **k: clicks.append(name) or True, lambda: next(counts))).execute()
+        self.assertEqual([c for c in clicks if c.startswith("tab_")], ["tab_1.png", "tab_2.png"])
+        self.assertEqual(self.states, ["STATE_LOOTING"])
 
     def test_synthesizes_when_stash_did_not_take_everything(self, _):
-        for full, expected in ((True, "STATE_SYNTHESIS"), (False, "STATE_LOOTING")):
-            StateStashing(self.controller(lambda name, **k: True, full)).execute()
-            self.assertEqual(self.states, [expected])
+        StateStashing(self.controller(lambda name, **k: True, 21)).execute()
+        self.assertEqual(self.states, ["STATE_SYNTHESIS"])
+
+    def test_synthesis_needs_nine_items(self, _):
+        clicks = []
+        StateSynthesis(self.controller(lambda name, **k: clicks.append(name) or True, cube=8)).synthesize_category("cat_equipment.png")
+        self.assertNotIn("synthesize_blue_btn.png", clicks)
+
+    def test_opens_a_closed_cube_or_skips(self, _):
+        for after_click in (0, None):
+            clicks, counts = [], iter([None, after_click])
+            StateSynthesis(self.controller(lambda name, **k: clicks.append(name) or True, cube=lambda: next(counts, 0))).execute()
+            self.assertEqual(clicks[0], "cube_icon.png")
+            self.assertEqual("auto_fill_btn.png" in clicks, after_click is not None)
+            self.assertEqual(self.states, ["STATE_LOOTING"])
 
 
 if __name__ == "__main__":

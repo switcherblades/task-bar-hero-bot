@@ -54,9 +54,7 @@ class StateSynthesis(BotState):
                 break
                 
             # 9-Slot Verification Check
-            empty_slot_present = self.controller.vision.is_image_present('cube_empty_slot.png', confidence=0.98, grayscale=False)
-            
-            if empty_slot_present:
+            if self.controller.vision.cube_count() != 9:
                 print("Not enough items (9 slots not full). Synthesis exhausted for this category.")
                 # Click back arrow to cancel
                 if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
@@ -71,8 +69,12 @@ class StateSynthesis(BotState):
                     
                     # Navigate back from the result screen to clear it
                     print("Synthesis complete. Navigating back to clear result screen...")
-                    if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
-                        time.sleep(0.5)
+                    # A slow animation may still hide the arrow
+                    for _ in range(10):
+                        if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
+                            time.sleep(0.5)
+                            break
+                        time.sleep(0.3)
                 else:
                     print("Warning: Could not find 'synthesize_blue_btn.png'. Breaking loop.")
                     if self.controller.vision.find_and_click('back_arrow_btn.png', confidence=config.CONFIDENCE):
@@ -80,6 +82,15 @@ class StateSynthesis(BotState):
                     break
         
         return True
+
+    def open_cube(self) -> bool:
+        """Opens the cube if another panel took its place. False if it cannot be opened."""
+        if self.controller.vision.cube_count() is not None:
+            return True
+        print("Cube is closed. Opening it...")
+        self.controller.vision.find_and_click('cube_icon.png', confidence=0.9)
+        time.sleep(1.0)
+        return self.controller.vision.cube_count() is not None
 
     def ensure_level_range(self):
         """Ensures that the correct level range (Lv.80_90) is selected."""
@@ -106,16 +117,19 @@ class StateSynthesis(BotState):
             print("Warning: Could not find 'level_dropdown_arrow.png'.")
 
     def execute(self):
-        # 0. Ensure the correct level range is selected first
-        self.ensure_level_range()
-        
-        # 1. Synthesize equipment until exhausted
-        print("Starting synthesis for equipment...")
-        self.synthesize_category('cat_equipment.png')
-        
-        # 2. Synthesize materials until exhausted
-        print("Starting synthesis for materials...")
-        self.synthesize_category('cat_materials.png')
+        if self.open_cube():
+            # 0. Ensure the correct level range is selected first
+            self.ensure_level_range()
+            
+            # 1. Synthesize equipment until exhausted
+            print("Starting synthesis for equipment...")
+            self.synthesize_category('cat_equipment.png')
+            
+            # 2. Synthesize materials until exhausted
+            print("Starting synthesis for materials...")
+            self.synthesize_category('cat_materials.png')
+        else:
+            print("Error: Could not open the cube. Skipping synthesis.")
         
         # 3. Always return to LOOTING after Synthesis state finishes
         print("Synthesis cycle complete. Returning to LOOTING priority.")

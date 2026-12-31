@@ -14,7 +14,7 @@ from Xlib.ext import xtest
 
 import config
 
-SCREEN = ':9'
+SCREEN = config.VIRTUAL_SCREEN
 SIZE = (970, 892)  # the game window has a fixed size
 FRAME_MS = 50
 
@@ -26,11 +26,11 @@ def start_screen():
     subprocess.Popen(['Xvfb', SCREEN, '-screen', '0', '%dx%dx24' % SIZE, '-noreset'], start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(50):
-        # The bot runs as root because of the keyboard library
-        if subprocess.run(['xhost', '+si:localuser:root'], env={**os.environ, 'DISPLAY': SCREEN},
-                          capture_output=True).returncode == 0:
+        try:
+            Display(SCREEN).close()
             return
-        time.sleep(0.1)
+        except error.DisplayError:
+            time.sleep(0.1)
     raise RuntimeError(f'Virtual screen {SCREEN} did not start')
 
 
