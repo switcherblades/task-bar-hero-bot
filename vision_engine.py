@@ -227,7 +227,7 @@ class VisionManager:
         box = self._locate(f"{self.image_dir}hero_title.png", 0.9)
         if box is None:
             return False
-        for attempt in range(2):  # twice, so that a passing explosion does not count
+        for attempt in range(5):  # over 1.6 s, so that passing yellow damage numbers do not count
             if attempt:
                 time.sleep(0.4)
             core = np.array(pyautogui.screenshot(region=(box[0] - 120, box[1] + 543, 10, 19)).convert('RGB')).astype(int)

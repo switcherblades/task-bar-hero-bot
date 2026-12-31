@@ -128,6 +128,22 @@ class VisionTest(unittest.TestCase):
             with fake_screen(other, region):
                 self.assertFalse(VisionManager().rift_ready())
 
+    def test_yellow_damage_number_is_not_a_rift(self):
+        game = cv2.imread("images/test_rift.png")
+        later = game.copy()
+        later[530:590, 0:60] = 0
+        region = (0, 0, game.shape[1], game.shape[0])
+        with patch("time.sleep"), fake_screen(game, region):
+            real, shots = pyautogui.screenshot, iter([1, 1, 1])
+
+            def passing(*args, **kwargs):  # yellow on the first frames only
+                if next(shots, None):
+                    return real(*args, **kwargs)
+                with fake_screen(later, region):
+                    return pyautogui.screenshot(*args, **kwargs)
+            with patch("pyautogui.screenshot", passing):
+                self.assertFalse(VisionManager().rift_ready())
+
     def test_closes_only_known_popups(self):
         error = cv2.imread("images/errorConfirm.png")
         other = error.copy()
