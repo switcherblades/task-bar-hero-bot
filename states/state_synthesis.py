@@ -85,35 +85,9 @@ class StateSynthesis(BotState):
         
         return True
 
-    def ensure_level_range(self):
-        """Ensures that the correct level range (Lv.80_90) is selected."""
-        logging.info("Checking if correct level range is selected...")
-        
-        # Check if the correct level is already selected
-        if self.controller.vision.is_image_present('level_80_90_selected.png', confidence=config.CONFIDENCE):
-            logging.info("Correct level range (Lv.80_90) is already selected.")
-            return
-            
-        logging.info("Incorrect level range detected. Attempting to select Lv.80_90...")
-        
-        # Attempt to find and click the dropdown arrow
-        if self.controller.vision.find_and_click('level_dropdown_arrow.png', confidence=config.CONFIDENCE):
-            time.sleep(0.3)
-            
-            # Attempt to find and click the specific list item
-            if self.controller.vision.find_and_click('level_80_90_item.png', confidence=config.CONFIDENCE):
-                time.sleep(0.3)
-                logging.info("Successfully selected Lv.80_90 level range.")
-            else:
-                logging.warning("Could not find 'level_80_90_item.png' in the dropdown.")
-        else:
-            logging.warning("Could not find 'level_dropdown_arrow.png'.")
-
     def execute(self):
         if open_cube(self.controller.vision) and select_recipe(self.controller.vision, SYNTHESIS):
-            # 0. Ensure the correct level range is selected first
-            self.ensure_level_range()
-            
+            # The level is not chosen here: the user locks it in the game
             # 1. Synthesize equipment until exhausted
             logging.info("Starting synthesis for equipment...")
             self.synthesize_category('cat_equipment.png')
