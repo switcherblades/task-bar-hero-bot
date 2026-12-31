@@ -7,6 +7,7 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from state_machine import BotState, Controller
+from states.panels import SYNTHESIS, open_cube, select_recipe
 import config
 
 class StateSynthesis(BotState):
@@ -83,15 +84,6 @@ class StateSynthesis(BotState):
         
         return True
 
-    def open_cube(self) -> bool:
-        """Opens the cube if another panel took its place. False if it cannot be opened."""
-        if self.controller.vision.cube_count() is not None:
-            return True
-        print("Cube is closed. Opening it...")
-        self.controller.vision.find_and_click('cube_icon.png', confidence=0.9)
-        time.sleep(1.0)
-        return self.controller.vision.cube_count() is not None
-
     def ensure_level_range(self):
         """Ensures that the correct level range (Lv.80_90) is selected."""
         print("Checking if correct level range is selected...")
@@ -117,7 +109,7 @@ class StateSynthesis(BotState):
             print("Warning: Could not find 'level_dropdown_arrow.png'.")
 
     def execute(self):
-        if self.open_cube():
+        if open_cube(self.controller.vision) and select_recipe(self.controller.vision, SYNTHESIS):
             # 0. Ensure the correct level range is selected first
             self.ensure_level_range()
             
@@ -129,7 +121,7 @@ class StateSynthesis(BotState):
             print("Starting synthesis for materials...")
             self.synthesize_category('cat_materials.png')
         else:
-            print("Error: Could not open the cube. Skipping synthesis.")
+            print("Error: Could not open Synthesis in the cube. Skipping synthesis.")
         
         # 3. Always return to LOOTING after Synthesis state finishes
         print("Synthesis cycle complete. Returning to LOOTING priority.")

@@ -9,7 +9,20 @@ STASH_AT_ITEMS: int = 15  # stash once this many of the 21 inventory slots are t
 STASH_INTERVAL: int = 600  # seconds of looting before stashing fewer items than that
 MIN_STASH_INTERVAL: int = 30  # shortest gap between stash runs, in case the stash cannot take the items
 MAX_SYNTHESIS_PER_CATEGORY: int = 50
+PLAGUELANDS: bool = False  # initial state of the checkbox in the status window
+PLAGUE_INTERVAL: int = 1800  # seconds between contamination checks
+PLAGUE_ENTER_AT: int = 200  # enter the Plaguelands at this contamination, top it up below it
+PLAGUE_LEAVE_AT: int = 50  # leave for Torment 3-9 below this
+CORROSION_GRADES = ('gray', 'green', 'blue')  # colours of the materials Corrosion may burn
+MAX_CORROSIONS: int = 10  # per check, 9 materials each
 VIRTUAL_SCREEN: str = ':9'  # where game_view.py shows the game
+# Confidence per chest image. Chests look different in the Plaguelands; at 0.7 those also match hero equipment
+CHESTS: Dict[str, float] = {
+    'blue_chest.png': CONFIDENCE,
+    'brown_chest.png': CONFIDENCE,
+    'blue_chest_plague.png': 0.9,
+    'brown_chest_plague.png': 0.9,
+}
 GAME_TITLE: str = 'TaskBarHero'  # the bot only looks and clicks inside this window
 
 @dataclass

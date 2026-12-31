@@ -12,6 +12,8 @@ from PIL import Image
 
 import config
 from states.state_looting import StateLooting
+from states.panels import open_portal
+from states.state_plague import StatePlague
 from states.state_stashing import StateStashing
 from states.state_synthesis import StateSynthesis
 from vision_engine import BotInterrupted, VisionManager
@@ -92,6 +94,28 @@ class VisionTest(unittest.TestCase):
                 y, x = 136 + 40 * (filled // 3), 21 + 40 * (filled % 3)
                 screen[y + 5:y + 20, x + 5:x + 20] = 230
 
+    def test_finds_plague_chests(self):
+        cards = cv2.imread("images/test_plague_chests.png")
+        with fake_screen(cards, (0, 0, cards.shape[1], cards.shape[0])):
+            blue, brown = (VisionManager()._locate(f"images/{name}", config.CHESTS[name])
+                           for name in ("blue_chest_plague.png", "brown_chest_plague.png"))
+        self.assertTrue(blue and blue[0] < 60, blue)
+        self.assertTrue(brown and brown[0] > 80, brown)
+
+    def test_reads_item_colours_in_the_cube(self):
+        cube = cv2.imread("images/test_cube_corrosion.png")
+        with fake_screen(cube, (0, 0, cube.shape[1], cube.shape[0])):
+            self.assertEqual(VisionManager().cube_grades(), ["gray"] * 4 + ["green"] * 5)
+
+    def test_reads_contamination(self):
+        portal = cv2.imread("images/test_portal_plague.png")
+        region = (0, 0, portal.shape[1], portal.shape[0])
+        with fake_screen(portal, region):
+            self.assertAlmostEqual(VisionManager().contamination(), 364, delta=2)
+            self.assertFalse(VisionManager().is_image_present("plague_node.png", 0.97))
+        with fake_screen(np.zeros_like(portal), region):
+            self.assertIsNone(VisionManager().contamination())
+
     def test_closes_only_known_popups(self):
         error = cv2.imread("images/errorConfirm.png")
         other = error.copy()
@@ -109,11 +133,11 @@ class VisionTest(unittest.TestCase):
 @patch("time.sleep")
 class StateTest(unittest.TestCase):
     def controller(self, find_and_click, items=0, cube=9):
-        self.states = []
+        self.states, self.plague = [], False
         return SimpleNamespace(
             vision=SimpleNamespace(find_and_click=find_and_click, is_image_present=lambda *a, **k: False, close_popups=lambda: False,
                                    inventory_count=lambda: items() if callable(items) else items, cube_count=lambda: cube() if callable(cube) else cube),
-            ui=SimpleNamespace(update_status=lambda text: None),
+            ui=SimpleNamespace(update_status=lambda text: None, plague_enabled=lambda: self.plague),
             change_state=self.states.append,
             maintenance_mode=False,
         )
@@ -161,12 +185,73 @@ class StateTest(unittest.TestCase):
         self.assertNotIn("synthesize_blue_btn.png", clicks)
 
     def test_opens_a_closed_cube_or_skips(self, _):
-        for after_click in (0, None):
-            clicks, counts = [], iter([None, after_click])
-            StateSynthesis(self.controller(lambda name, **k: clicks.append(name) or True, cube=lambda: next(counts, 0))).execute()
+        # opens at once, opens after a lost click, never opens
+        for closed_reads, opens in ((1, True), (2, True), (9, False)):
+            clicks, counts = [], iter([None] * closed_reads)
+            controller = self.controller(lambda name, **k: clicks.append(name) or True, cube=lambda: next(counts, 0))
+            controller.vision.is_image_present = lambda *a, **k: True
+            StateSynthesis(controller).execute()
             self.assertEqual(clicks[0], "cube_icon.png")
-            self.assertEqual("auto_fill_btn.png" in clicks, after_click is not None)
+            self.assertEqual("auto_fill_btn.png" in clicks, opens)
             self.assertEqual(self.states, ["STATE_LOOTING"])
+
+    def run_plague(self, contamination, inside, grades=(), after=None, portal=True, materials=True, cube=0):
+        """Runs one check and returns the images clicked. `grades` are the successive fills of the cube."""
+        clicks, readings, fills = [], iter([contamination, after if after is not None else contamination]), iter(grades)
+        controller = self.controller(lambda name, **k: clicks.append(name) or True, cube=cube)
+        controller.vision.is_image_present = lambda name, **k: {
+            "plague_node.png": not inside, "autofill_materials.png": materials}.get(name, portal)
+        controller.vision.contamination = lambda: next(readings)
+        controller.vision.cube_grades = lambda: next(fills, [])
+        controller.vision.scroll_up = lambda *a: None
+        controller.vision.move_away = lambda: clicks.append("away")
+        StatePlague(controller).execute()
+        self.assertEqual(self.states, ["STATE_LOOTING"])
+        return clicks
+
+    def test_plague_stage_choice(self, _):
+        self.assertNotIn("stage_3_9.png", self.run_plague(300, inside=True))
+        self.assertNotIn("stage_3_9.png", self.run_plague(100, inside=True))
+        self.assertEqual(self.run_plague(40, inside=True)[-2:], ["stage_3_9.png", "away"])
+        self.assertIn("plague_node.png", self.run_plague(200, inside=False))
+        self.assertNotIn("plague_node.png", self.run_plague(100, inside=False))
+        self.assertIn("plague_node.png", self.run_plague(100, inside=False, grades=[["blue"] * 9], after=210))
+        self.assertNotIn("stage_3_9.png", self.run_plague(None, inside=False))
+        self.assertNotIn("stage_3_9.png", self.run_plague(10, inside=False, portal=False))
+
+    def test_opens_the_portal_after_a_lost_click(self, _):
+        clicks = []
+        vision = SimpleNamespace(find_and_click=lambda name, **k: clicks.append(name), is_image_present=lambda *a, **k: len(clicks) > 1)
+        self.assertTrue(open_portal(vision))
+        self.assertEqual(clicks, ["portal_icon.png"] * 2)
+
+    def test_refused_entry_is_not_reported_as_entered(self, _):
+        with self.assertLogs(level="INFO") as logs:
+            self.run_plague(300, inside=False)
+        self.assertIn("did not let us", logs.output[-1])
+
+    def test_corrosion_burns_only_allowed_grades(self, _):
+        good = ["green"] * 5 + ["blue"] * 4
+        self.assertEqual(self.run_plague(100, True, [good, good]).count("corrode_btn.png"), 2)
+        self.assertEqual(self.run_plague(300, True, [good]).count("corrode_btn.png"), 0)
+        self.assertEqual(self.run_plague(100, True, [good] * 99).count("corrode_btn.png"), config.MAX_CORROSIONS)
+        self.assertEqual(self.run_plague(100, True, [good] * 9, cube=9).count("corrode_btn.png"), 1)  # never finishes
+        self.assertIn("cat_materials.png", self.run_plague(100, True, [good]))
+        self.assertNotIn("corrode_btn.png", self.run_plague(100, True, [good], materials=False))
+        for bad in ("orange", "unknown", "white"):
+            clicks = self.run_plague(100, True, [good[:-1] + [bad]])
+            self.assertNotIn("corrode_btn.png", clicks)
+            self.assertIn("back_arrow_btn.png", clicks)
+
+    def test_plague_check_follows_the_checkbox(self, _):
+        state = StateLooting(self.controller(lambda name, **k: False))
+        state.enter()
+        state.execute()
+        self.assertEqual(self.states, [])
+        self.plague = True
+        state.execute()
+        state.execute()
+        self.assertEqual(self.states, ["STATE_PLAGUE"])
 
 
 if __name__ == "__main__":

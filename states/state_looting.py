@@ -19,6 +19,7 @@ class StateLooting(BotState):
         super().__init__(controller)
         self.last_action_time = time.time()
         self.last_maintenance_time = time.time()
+        self.last_plague_check = 0.0
         self.last_hard_click_time = time.time()
         self.next_hard_click_interval = random.randint(300, 600)
 
@@ -35,10 +36,8 @@ class StateLooting(BotState):
             time.sleep(0.5)
         
         # 1. Farming: Search for and click chests
-        clicked_blue = self.controller.vision.find_and_click('blue_chest.png', confidence=config.CONFIDENCE)
-        clicked_brown = self.controller.vision.find_and_click('brown_chest.png', confidence=config.CONFIDENCE)
-        
-        if clicked_blue or clicked_brown:
+        # A list, not a generator: every kind must be tried, not just the first one found
+        if any([self.controller.vision.find_and_click(chest, confidence=confidence) for chest, confidence in config.CHESTS.items()]):
             self.last_action_time = current_time
             
         # Anti-AFK Check
@@ -56,6 +55,14 @@ class StateLooting(BotState):
             self.last_hard_click_time = current_time
             self.next_hard_click_interval = random.randint(300, 600)
             
+        # Before synthesis, which uses up the same items
+        if not self.controller.ui.plague_enabled():
+            self.last_plague_check = 0.0  # check at once when it is switched on
+        elif current_time - self.last_plague_check >= config.PLAGUE_INTERVAL:
+            self.last_plague_check = current_time
+            self.controller.change_state("STATE_PLAGUE")
+            return
+        
         if current_time - self.last_maintenance_time > 3600:
             logging.info("Starting hourly maintenance cycle.")
             self.controller.maintenance_mode = True

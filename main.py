@@ -22,6 +22,7 @@ from vision_engine import BotInterrupted
 from states.state_looting import StateLooting
 from states.state_stashing import StateStashing
 from states.state_synthesis import StateSynthesis
+from states.state_plague import StatePlague
 
 logging.basicConfig(
     level=logging.INFO,
@@ -82,6 +83,7 @@ def run_bot():
     controller.register_state("STATE_LOOTING", StateLooting(controller))
     controller.register_state("STATE_STASHING", StateStashing(controller))
     controller.register_state("STATE_SYNTHESIS", StateSynthesis(controller))
+    controller.register_state("STATE_PLAGUE", StatePlague(controller))
     
     # Set an initial idle state
     initial_state = IdleState(controller)

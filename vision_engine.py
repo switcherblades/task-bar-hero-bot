@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 import os
 import sys
+import time
 import config
 from typing import Optional, Tuple
 
@@ -33,6 +34,19 @@ def game_region() -> Optional[Tuple[int, int, int, int]]:
         return None
     finally:
         display.close()
+
+def item_grade(slot: np.ndarray) -> str:
+    """Names the background colour of an item from the edge of its slot (RGB). 'unknown' if it is not clear."""
+    hsv = cv2.cvtColor(slot, cv2.COLOR_RGB2HSV).astype(int)
+    edge = np.concatenate([hsv[2:5, 2:34].reshape(-1, 3), hsv[2:34, 2:5].reshape(-1, 3), hsv[2:34, 31:34].reshape(-1, 3)])
+    hue, saturation, value = edge.T
+    vivid = (saturation > 140) & (value > 70)
+    shares = {name: np.mean(vivid & (abs(hue - middle) <= 4)) for name, middle in
+              {'red': 0, 'orange': 14, 'green': 50, 'blue': 106, 'purple': 141, 'pink': 169}.items()}
+    shares['gray'] = np.mean((saturation < 20) & (value > 35) & (value < 55))
+    shares['white'] = np.mean((saturation < 90) & (value > 140))
+    second, best = sorted(shares, key=shares.get)[-2:]
+    return best if shares[best] >= 0.25 and shares[best] >= 2 * shares[second] else 'unknown'
 
 class VisionManager:
     """Manages screen scanning and clicking operations."""
@@ -172,24 +186,58 @@ class VisionManager:
             print(f"Error finding image {image_name}: {e}")
             return False
 
-    def _count_items(self, title: str, offset_x: int, offset_y: int, columns: int, rows: int) -> Optional[int]:
-        """Counts taken slots in a grid at a fixed offset from a panel title. None if the panel is not visible."""
+    def _read_slots(self, title: str, offset_x: int, offset_y: int, columns: int, rows: int) -> Optional[list]:
+        """Images of the taken slots in a grid at a fixed offset from a panel title. None if the panel is not visible."""
         box = self._locate(f"{self.image_dir}{title}", 0.9)
         if box is None:
             return None
         # Slots are 40 px apart; the middle of an empty one is almost black (max 72, items 229+)
         area = (box[0] + offset_x, box[1] + offset_y, 40 * columns, 40 * rows)
-        slots = np.array(pyautogui.screenshot(region=area))
-        return sum(bool(slots[y:y + 29, x:x + 29].max() > 150)
-                   for y in range(0, 40 * rows, 40) for x in range(0, 40 * columns, 40))
+        grid = np.array(pyautogui.screenshot(region=area).convert('RGB'))
+        slots = [grid[y:y + 36, x:x + 36] for y in range(0, 40 * rows, 40) for x in range(0, 40 * columns, 40)]
+        return [slot for slot in slots if slot[4:33, 4:33].max() > 150]
 
     def inventory_count(self) -> Optional[int]:
         """Number of items in the 21 inventory slots, or None if the hero panel is not visible."""
-        return self._count_items('hero_title.png', -90, 206, 7, 3)
+        slots = self._read_slots('hero_title.png', -94, 202, 7, 3)
+        return None if slots is None else len(slots)
 
     def cube_count(self) -> Optional[int]:
         """Number of items in the 9 cube slots, or None if the cube is not open."""
-        return self._count_items('cube_title.png', -19, 126, 3, 3)
+        slots = self._read_slots('cube_title.png', -21, 122, 3, 3)
+        return None if slots is None else len(slots)
+
+    def cube_grades(self) -> Optional[list]:
+        """Colour of each item in the cube, or None if the cube is not open."""
+        slots = self._read_slots('cube_title.png', -21, 122, 3, 3)
+        return None if slots is None else [item_grade(slot) for slot in slots]
+
+    def contamination(self) -> Optional[int]:
+        """Contamination from the bar in the portal's Plaguelands tab, or None if the bar is not visible."""
+        box = self._locate(f"{self.image_dir}portal_title.png", 0.9)
+        if box is None:
+            return None
+        # One row of the bar above its text: 257 px long at 500
+        row = np.array(pyautogui.screenshot(region=(box[0] - 84, box[1] + 377, 264, 1)).convert('RGB'))[0].astype(int)
+        filled = np.flatnonzero(row[:, 2] > row[:, 1] + 30)
+        return round(int(filled[-1]) * 500 / 257) if len(filled) else None
+
+    def move_away(self):
+        """Moves the mouse to the empty top of the game: a stage tooltip covers half of the panels."""
+        self._stop_if_interrupted()
+        region = game_region()
+        if region is not None:
+            pyautogui.moveTo(region[0] + region[2] // 2, region[1] + 120)
+
+    def scroll_up(self, title: str, offset_x: int, offset_y: int):
+        """Scrolls to the top with the mouse at an offset from the centre of a panel title."""
+        box = self._locate(f"{self.image_dir}{title}", 0.9)
+        if box is not None:
+            x, y = pyautogui.center(box)
+            pyautogui.moveTo(x + offset_x, y + offset_y)
+            for _ in range(12):
+                pyautogui.scroll(1)
+                time.sleep(0.05)
 
     def close_popups(self) -> bool:
         """Closes the known windows that block the game. Never confirms a window it does not recognise."""

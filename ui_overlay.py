@@ -1,5 +1,6 @@
 """UI Overlay for the bot."""
 import tkinter as tk
+import config
 
 class OverlayUI:
     """A small, semi-transparent window that stays on top to display status."""
@@ -16,7 +17,7 @@ class OverlayUI:
         self.root.attributes("-alpha", 0.8)
         
         # Position the window
-        self.root.geometry("250x50+10+10")
+        self.root.geometry("250x75+10+10")
         
         # Configure window background
         self.root.configure(bg='black')
@@ -30,6 +31,14 @@ class OverlayUI:
             font=("Helvetica", 12, "bold")
         )
         self.status_label.pack(expand=True, fill='both')
+        
+        self.plaguelands = tk.BooleanVar(value=config.PLAGUELANDS)
+        tk.Checkbutton(self.root, text="Plaguelands", variable=self.plaguelands, fg="white", bg="black",
+                       selectcolor="black", activebackground="black", activeforeground="white").pack()
+
+    def plague_enabled(self) -> bool:
+        """Whether the user lets the bot switch between the Plaguelands and Torment 3-9."""
+        return self.plaguelands.get()
 
     def update_status(self, text: str):
         """
