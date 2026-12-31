@@ -21,6 +21,7 @@ class StateLooting(BotState):
         self.last_action_time = time.time()
         self.last_maintenance_time = time.time()
         self.last_plague_check = 0.0
+        self.last_rift_time = 0.0
         self.last_hard_click_time = time.time()
         self.next_hard_click_interval = random.randint(300, 600)
 
@@ -61,6 +62,13 @@ class StateLooting(BotState):
             self.last_hard_click_time = current_time
             self.next_hard_click_interval = random.randint(300, 600)
             
+        rift_return_at = self.controller.rift_return_at
+        rift_ready = current_time - self.last_rift_time > 60 and self.controller.vision.rift_ready()
+        if rift_ready or (rift_return_at and current_time >= rift_return_at):
+            self.last_rift_time = current_time
+            self.controller.change_state("STATE_RIFT")
+            return
+        
         # Before synthesis, which uses up the same items
         if not self.controller.ui.plague_enabled():
             self.last_plague_check = 0.0  # check at once when it is switched on

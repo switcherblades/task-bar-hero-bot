@@ -222,6 +222,22 @@ class VisionManager:
         filled = np.flatnonzero(row[:, 2] > row[:, 1] + 30)
         return round(int(filled[-1]) * 500 / 257) if len(filled) else None
 
+    def rift_ready(self) -> bool:
+        """Whether the Shining Rift lightning is on the left of the battle. It is animated, so its colour is checked."""
+        box = self._locate(f"{self.image_dir}hero_title.png", 0.9)
+        if box is None:
+            return False
+        for attempt in range(2):  # twice, so that a passing explosion does not count
+            if attempt:
+                time.sleep(0.4)
+            core = np.array(pyautogui.screenshot(region=(box[0] - 120, box[1] + 543, 10, 19)).convert('RGB')).astype(int)
+            red, green, blue = core[..., 0], core[..., 1], core[..., 2]
+            share = np.mean((red > 200) & (green > 120) & (blue < green - 20) | (red > 240) & (green > 240) & (blue > 150))
+            # The lightning gives 0.69-0.83, a battle up to 0.14, a white flash between stages 1.0
+            if not 0.6 < share < 0.95:
+                return False
+        return True
+
     def move_away(self):
         """Moves the mouse to the empty top of the game: a stage tooltip covers half of the panels."""
         self._stop_if_interrupted()

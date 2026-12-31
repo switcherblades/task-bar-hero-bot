@@ -23,6 +23,7 @@ from states.state_looting import StateLooting
 from states.state_stashing import StateStashing
 from states.state_synthesis import StateSynthesis
 from states.state_plague import StatePlague
+from states.state_rift import StateRift
 
 logging.basicConfig(
     level=logging.INFO,
@@ -84,6 +85,7 @@ def run_bot():
     controller.register_state("STATE_STASHING", StateStashing(controller))
     controller.register_state("STATE_SYNTHESIS", StateSynthesis(controller))
     controller.register_state("STATE_PLAGUE", StatePlague(controller))
+    controller.register_state("STATE_RIFT", StateRift(controller))
     
     # Set an initial idle state
     initial_state = IdleState(controller)

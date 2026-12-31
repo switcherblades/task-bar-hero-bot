@@ -43,6 +43,7 @@ class Controller:
         self.current_state: Optional[BotState] = None
         self.state_factory = {}
         self.maintenance_mode = False
+        self.rift_return_at = None  # when to go back to the Plaguelands after a rift
         
         self.ui.update_status("Controller Ready")
 

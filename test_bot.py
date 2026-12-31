@@ -14,6 +14,7 @@ import config
 from states.state_looting import StateLooting
 from states.panels import keep_panels_open, open_portal
 from states.state_plague import StatePlague
+from states.state_rift import StateRift
 from states.state_stashing import StateStashing
 from states.state_synthesis import StateSynthesis
 from vision_engine import BotInterrupted, VisionManager
@@ -116,6 +117,17 @@ class VisionTest(unittest.TestCase):
         with fake_screen(np.zeros_like(portal), region):
             self.assertIsNone(VisionManager().contamination())
 
+    def test_sees_the_rift_lightning_only_when_it_is_there(self):
+        game = cv2.imread("images/test_rift.png")
+        region = (0, 0, game.shape[1], game.shape[0])
+        with fake_screen(game, region):
+            self.assertTrue(VisionManager().rift_ready())
+        for colour in ((0, 0, 0), (255, 255, 255), (40, 30, 200)):  # nothing, a stage change, the boss orb
+            other = game.copy()
+            other[530:590, 0:60] = colour
+            with fake_screen(other, region):
+                self.assertFalse(VisionManager().rift_ready())
+
     def test_closes_only_known_popups(self):
         error = cv2.imread("images/errorConfirm.png")
         other = error.copy()
@@ -133,13 +145,14 @@ class VisionTest(unittest.TestCase):
 @patch("time.sleep")
 class StateTest(unittest.TestCase):
     def controller(self, find_and_click, items=0, cube=9):
-        self.states, self.plague = [], False
+        self.states, self.plague, self.rift = [], False, False
         return SimpleNamespace(
-            vision=SimpleNamespace(find_and_click=find_and_click, is_image_present=lambda *a, **k: False, close_popups=lambda: False, move_away=lambda: None,
+            vision=SimpleNamespace(find_and_click=find_and_click, is_image_present=lambda *a, **k: False, close_popups=lambda: False, move_away=lambda: None, rift_ready=lambda: self.rift,
                                    inventory_count=lambda: items() if callable(items) else items, cube_count=lambda: cube() if callable(cube) else cube),
             ui=SimpleNamespace(update_status=lambda text: None, plague_enabled=lambda: self.plague),
             change_state=self.states.append,
             maintenance_mode=False,
+            rift_return_at=None,
         )
 
     def test_synthesis_stops_when_button_missing(self, _):
@@ -270,6 +283,42 @@ class StateTest(unittest.TestCase):
         state.execute()
         state.execute()
         self.assertEqual(self.states, ["STATE_PLAGUE"])
+
+    def rift_state(self, contamination, inside, let_in=True):
+        """A StateRift whose portal shows the given values and whether the game lets the heroes in."""
+        self.clicks = []
+        state = StateRift(self.controller(lambda name, **k: self.clicks.append(name) or True))
+        state.read_portal = lambda: (contamination, inside)
+        state.enter_plaguelands = lambda: self.clicks.append("enter") or let_in
+        return state
+
+    def test_rift_goes_back_only_to_the_plaguelands(self, _):
+        for inside in (True, False):
+            state = self.rift_state(300, inside)
+            self.rift = True
+            state.execute()
+            self.assertEqual(self.clicks, ["hero_title.png"])
+            self.assertEqual(state.controller.rift_return_at is not None, inside)
+
+    def test_return_from_the_rift(self, _):
+        for contamination, let_in, clicks, waiting in ((300, True, ["enter"], False), (300, False, ["enter"], True), (20, True, [], False)):
+            state = self.rift_state(contamination, False, let_in)
+            state.controller.rift_return_at = 1.0
+            state.execute()
+            self.assertEqual((self.clicks, state.controller.rift_return_at is not None), (clicks, waiting))
+        state = self.rift_state(300, False, let_in=False)
+        for _ in range(StateRift.MAX_RETURNS):
+            state.controller.rift_return_at = state.controller.rift_return_at or 1.0
+            state.execute()
+        self.assertIsNone(state.controller.rift_return_at)
+
+    def test_looting_starts_the_rift_once_a_minute(self, _):
+        state = StateLooting(self.controller(lambda name, **k: False))
+        self.rift = True
+        state.enter()
+        state.execute()
+        state.execute()
+        self.assertEqual(self.states, ["STATE_RIFT"])
 
 
 if __name__ == "__main__":

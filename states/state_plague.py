@@ -78,18 +78,26 @@ class StatePlague(BotState):
             self.controller.vision.move_away()
         self.controller.change_state("STATE_LOOTING")
 
+    def enter_plaguelands(self) -> bool:
+        """Clicks the marker in the open portal. False if the game did not let the heroes in."""
+        vision = self.controller.vision
+        if not vision.find_and_click('plague_node.png', confidence=0.97):
+            return False
+        vision.move_away()
+        time.sleep(1.0)
+        # The game refuses to let the heroes back in for a while after they leave
+        if vision.is_image_present('plague_node.png', confidence=0.97):
+            logging.warning("The game did not let us into the Plaguelands. Trying again later.")
+            return False
+        logging.info("Entered the Plaguelands.")
+        return True
+
     def choose_stage(self, contamination: int, inside: bool):
         vision = self.controller.vision
         logging.info(f"Contamination {contamination}, {'in' if inside else 'outside'} the Plaguelands.")
         if contamination >= (config.PLAGUE_LEAVE_AT if inside else config.PLAGUE_ENTER_AT):
-            if not inside and vision.find_and_click('plague_node.png', confidence=0.97):
-                vision.move_away()
-                time.sleep(1.0)
-                # The game refuses to let the heroes back in for a while after they leave
-                if vision.is_image_present('plague_node.png', confidence=0.97):
-                    logging.warning("The game did not let us into the Plaguelands. Trying again at the next check.")
-                else:
-                    logging.info("Entered the Plaguelands.")
+            if not inside:
+                self.enter_plaguelands()
             return
         vision.find_and_click('portal_title.png', confidence=0.9, offset_x=11, offset_y=81)  # Act 3
         time.sleep(0.7)

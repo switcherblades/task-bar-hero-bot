@@ -9,6 +9,7 @@ STASH_AT_ITEMS: int = 15  # stash once this many of the 21 inventory slots are t
 STASH_INTERVAL: int = 600  # seconds of looting before stashing fewer items than that
 MIN_STASH_INTERVAL: int = 30  # shortest gap between stash runs, in case the stash cannot take the items
 MAX_SYNTHESIS_PER_CATEGORY: int = 50
+RIFT_RETURN_DELAY: int = 90  # seconds; the game does not let the heroes back into the Plaguelands sooner
 PANEL_CHECK_INTERVAL: int = 10  # seconds between checks that the stash and Synthesis are open
 PLAGUELANDS: bool = False  # initial state of the checkbox in the status window
 PLAGUE_INTERVAL: int = 1800  # seconds between contamination checks
@@ -23,6 +24,7 @@ CHESTS: Dict[str, float] = {
     'brown_chest.png': CONFIDENCE,
     'blue_chest_plague.png': 0.9,
     'brown_chest_plague.png': 0.9,
+    'gold_chest.png': 0.9,  # from a Shining Rift
 }
 GAME_TITLE: str = 'TaskBarHero'  # the bot only looks and clicks inside this window
 
