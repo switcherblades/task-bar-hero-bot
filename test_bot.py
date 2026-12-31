@@ -1,9 +1,10 @@
 """Run: python -m unittest test_bot"""
+import sys
 import time
 import unittest
 from contextlib import contextmanager
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import cv2
 import numpy as np
@@ -17,6 +18,7 @@ from states.state_plague import StatePlague
 from states.state_rift import StateRift
 from states.state_stashing import StateStashing
 from states.state_synthesis import StateSynthesis
+import vision_engine
 from vision_engine import BotInterrupted, VisionManager
 
 
@@ -58,6 +60,15 @@ class VisionTest(unittest.TestCase):
             self.assertEqual(VisionManager()._locate("images/tab_3.png", 0.7), (10, 10, width, height))
         with fake_screen(screen, None):
             self.assertIsNone(VisionManager()._locate("images/tab_3.png", 0.7))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "X11 only")
+    def test_window_lookup_reuses_one_connection(self):
+        vision_engine._x_display.cache_clear()
+        self.addCleanup(vision_engine._x_display.cache_clear)
+        with patch("Xlib.display.Display", MagicMock()) as display:
+            vision_engine.game_region()
+            vision_engine.game_region()
+        display.assert_called_once()
 
     def test_pause_stops_before_the_next_click(self):
         vision = VisionManager()
@@ -289,6 +300,14 @@ class StateTest(unittest.TestCase):
             clicks = self.run_plague(100, True, [good[:-1] + [bad]])
             self.assertNotIn("corrode_btn.png", clicks)
             self.assertIn("back_arrow_btn.png", clicks)
+
+    def test_logs_every_clicked_chest(self, _):
+        state = StateLooting(self.controller(lambda name, **k: name in ("blue_chest.png", "gold_chest.png")))
+        with self.assertLogs(level="INFO") as logs:
+            state.enter()
+            state.execute()
+        self.assertEqual([line for line in logs.output if "Clicked" in line],
+                         ["INFO:root:Clicked blue_chest.png.", "INFO:root:Clicked gold_chest.png."])
 
     def test_plague_check_follows_the_checkbox(self, _):
         state = StateLooting(self.controller(lambda name, **k: False))

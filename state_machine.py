@@ -4,6 +4,7 @@ from typing import Optional
 from vision_engine import VisionManager
 from ui_overlay import OverlayUI
 import config
+import logging
 import time
 
 class BotState(ABC):
@@ -66,7 +67,7 @@ class Controller:
         if isinstance(new_state, str):
             resolved_state = self.state_factory.get(new_state)
             if resolved_state is None:
-                print(f"Error: State '{new_state}' not found in factory mapping.")
+                logging.error(f"State '{new_state}' not found in factory mapping.")
                 return
             self.current_state = resolved_state
         else:
@@ -84,7 +85,7 @@ class Controller:
             import __main__
             if hasattr(__main__, 'is_paused'):
                 __main__.is_paused = True
-        print("Bot has been paused by the Controller.")
+        logging.info("Bot has been paused by the Controller.")
 
     def tick(self):
         """Calls the execute method of the active state."""

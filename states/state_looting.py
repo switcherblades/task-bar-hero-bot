@@ -43,9 +43,10 @@ class StateLooting(BotState):
             keep_panels_open(self.controller.vision)
         
         # 1. Farming: Search for and click chests
-        # A list, not a generator: every kind must be tried, not just the first one found
-        if any([self.controller.vision.find_and_click(chest, confidence=confidence) for chest, confidence in config.CHESTS.items()]):
-            self.last_action_time = current_time
+        for chest, confidence in config.CHESTS.items():
+            if self.controller.vision.find_and_click(chest, confidence=confidence):
+                logging.info(f"Clicked {chest}.")
+                self.last_action_time = current_time
             
         # Anti-AFK Check
         if current_time - self.last_action_time > 45:

@@ -11,7 +11,7 @@ def open_cube(vision) -> bool:
     for _ in range(2):  # the game sometimes misses a click
         if vision.cube_count() is not None:
             return True
-        print("Cube is closed. Opening it...")
+        logging.info("Cube is closed. Opening it...")
         vision.find_and_click('cube_icon.png', confidence=0.9)
         time.sleep(1.0)
     return vision.cube_count() is not None

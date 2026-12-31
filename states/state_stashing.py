@@ -1,6 +1,7 @@
 """State for managing the stash and offloading inventory."""
 import time
 import sys
+import logging
 import os
 
 # Ensure we can import from the parent directory when running/testing locally
@@ -18,7 +19,7 @@ class StateStashing(BotState):
 
     def enter(self):
         self.controller.ui.update_status("Stashing")
-        print("Entered Stashing State: Preparing to offload inventory.")
+        logging.info("Entered Stashing State: Preparing to offload inventory.")
 
     def process_tab(self, tab_image_name: str):
         """
@@ -28,26 +29,26 @@ class StateStashing(BotState):
         Args:
             tab_image_name (str): The filename of the tab to click.
         """
-        print(f"Processing {tab_image_name}...")
+        logging.info(f"Processing {tab_image_name}...")
         
         # 1. Click the tab (grayscale enabled to ignore brown vs orange background, 0.7 confidence for small text)
         if self.controller.vision.find_and_click(tab_image_name, confidence=0.7, grayscale=True):
             # Increased delay to allow the UI to fully render the stash contents
             time.sleep(0.5)
         else:
-            print(f"Warning: Could not find or click tab '{tab_image_name}'. Proceeding anyway.")
+            logging.warning(f"Could not find or click tab '{tab_image_name}'. Proceeding anyway.")
             
         # 2. Click the sort button
         if self.controller.vision.find_and_click('sort_btn.png', confidence=0.8):
             time.sleep(0.3)
         else:
-            print("Warning: Could not find or click 'sort_btn.png'. Proceeding anyway.")
+            logging.warning("Could not find or click 'sort_btn.png'. Proceeding anyway.")
             
         # 3. Click the stash all button
         if self.controller.vision.find_and_click('stash_all_btn.png', confidence=0.8):
             time.sleep(0.5)
         else:
-            print("Warning: Could not find or click 'stash_all_btn.png'. Proceeding anyway.")
+            logging.warning("Could not find or click 'stash_all_btn.png'. Proceeding anyway.")
 
     def execute(self):
         open_stash(self.controller.vision)
@@ -62,14 +63,14 @@ class StateStashing(BotState):
         
         # State Transition based on capacity
         if self.controller.maintenance_mode:
-            print("Maintenance mode active. Forcing synthesis.")
+            logging.info("Maintenance mode active. Forcing synthesis.")
             self.controller.change_state("STATE_SYNTHESIS")
         elif is_space_available:
-            print("Stash has free space. Returning to looting.")
+            logging.info("Stash has free space. Returning to looting.")
             self.controller.change_state("STATE_LOOTING")
         else:
-            print("Stash is full (items left in the inventory). Moving to synthesis.")
+            logging.info("Stash is full (items left in the inventory). Moving to synthesis.")
             self.controller.change_state("STATE_SYNTHESIS")
 
     def exit(self):
-        print("Exiting Stashing State: Stash management complete.")
+        logging.info("Exiting Stashing State: Stash management complete.")

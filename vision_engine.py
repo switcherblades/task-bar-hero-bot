@@ -2,14 +2,22 @@
 import pyautogui
 import cv2
 import numpy as np
+import logging
 import os
 import sys
 import time
 import config
+from functools import cache
 from typing import Optional, Tuple
 
 class BotInterrupted(Exception):
     """Raised when the user pauses or exits the bot while a state is still working."""
+
+@cache
+def _x_display():
+    """One connection for the whole run: python-xlib never frees all the memory of a closed one."""
+    from Xlib.display import Display
+    return Display()
 
 def game_region() -> Optional[Tuple[int, int, int, int]]:
     """Returns the game window as (left, top, width, height), or None if it is not open."""
@@ -19,21 +27,17 @@ def game_region() -> Optional[Tuple[int, int, int, int]]:
                 return (window.left, window.top, window.width, window.height)
         return None
 
-    from Xlib.display import Display
-    display = Display()
-    try:
-        root = display.screen().root
-        clients = root.get_full_property(display.intern_atom('_NET_CLIENT_LIST'), 0)
-        # The virtual screen of game_view.py has no window manager, hence no client list
-        windows = [display.create_resource_object('window', i) for i in clients.value] if clients else root.query_tree().children
-        for window in windows:
-            if window.get_wm_name() == config.GAME_TITLE:
-                size = window.get_geometry()
-                corner = root.translate_coords(window, 0, 0)
-                return (corner.x, corner.y, size.width, size.height)
-        return None
-    finally:
-        display.close()
+    display = _x_display()
+    root = display.screen().root
+    clients = root.get_full_property(display.intern_atom('_NET_CLIENT_LIST'), 0)
+    # The virtual screen of game_view.py has no window manager, hence no client list
+    windows = [display.create_resource_object('window', i) for i in clients.value] if clients else root.query_tree().children
+    for window in windows:
+        if window.get_wm_name() == config.GAME_TITLE:
+            size = window.get_geometry()
+            corner = root.translate_coords(window, 0, 0)
+            return (corner.x, corner.y, size.width, size.height)
+    return None
 
 def item_grade(slot: np.ndarray) -> str:
     """Names the background colour of an item from the edge of its slot (RGB). 'unknown' if it is not clear."""
@@ -94,7 +98,7 @@ class VisionManager:
             debug_path = os.path.join(self.debug_dir, "latest_match_debug.jpg")
             cv2.imwrite(debug_path, frame)
         except Exception as e:
-            print(f"Debug image rendering failed: {e}")
+            logging.error(f"Debug image rendering failed: {e}")
 
     def _stop_if_interrupted(self):
         if self.interrupted():
@@ -155,7 +159,7 @@ class VisionManager:
         except (BotInterrupted, pyautogui.FailSafeException):
             raise
         except Exception as e:
-            print(f"Error finding image {image_name}: {e}")
+            logging.error(f"Error finding image {image_name}: {e}")
             return False
 
     def is_image_present(self, image_name: str, confidence: Optional[float] = None, grayscale: bool = False) -> bool:
@@ -183,7 +187,7 @@ class VisionManager:
         except (BotInterrupted, pyautogui.FailSafeException):
             raise
         except Exception as e:
-            print(f"Error finding image {image_name}: {e}")
+            logging.error(f"Error finding image {image_name}: {e}")
             return False
 
     def _read_slots(self, title: str, offset_x: int, offset_y: int, columns: int, rows: int) -> Optional[list]:
