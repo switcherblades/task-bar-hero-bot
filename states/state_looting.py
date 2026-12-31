@@ -11,6 +11,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from state_machine import BotState, Controller
 import config
+from states.panels import keep_panels_open
 
 class StateLooting(BotState):
     """Looting state: finds chests and stashes the inventory on a timer."""
@@ -25,6 +26,7 @@ class StateLooting(BotState):
 
     def enter(self):
         self.last_stash_time = time.time()
+        self.last_panel_check = 0.0
         self.controller.ui.update_status("Looting")
         logging.info("Entered Looting State: Starting to farm chests.")
 
@@ -34,6 +36,10 @@ class StateLooting(BotState):
         if self.controller.vision.close_popups():
             logging.info("Closed a popup.")
             time.sleep(0.5)
+        
+        if current_time - self.last_panel_check >= config.PANEL_CHECK_INTERVAL:
+            self.last_panel_check = current_time
+            keep_panels_open(self.controller.vision)
         
         # 1. Farming: Search for and click chests
         # A list, not a generator: every kind must be tried, not just the first one found

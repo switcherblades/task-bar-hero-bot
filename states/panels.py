@@ -1,4 +1,5 @@
-"""Opening the game's right-hand panels. Offsets are from the centre of the panel title."""
+"""Opening the game's panels. Offsets are from the centre of the panel title."""
+import logging
 import time
 
 SYNTHESIS = ('synthesis_header.png', 69)
@@ -37,3 +38,26 @@ def open_portal(vision) -> bool:
         time.sleep(1.0)
     return (vision.is_image_present('portal_title.png', confidence=0.9)
             and vision.is_image_present('torment.png', confidence=0.9))
+
+
+def open_stash(vision) -> bool:
+    """Opens the stash if it is closed. False if it cannot be opened."""
+    for _ in range(2):  # the game sometimes misses a click
+        if vision.is_image_present('stash_title.png', confidence=0.9):
+            return True
+        vision.find_and_click('hero_title.png', confidence=0.9, offset_x=-123, offset_y=374)
+        time.sleep(1.0)
+    return vision.is_image_present('stash_title.png', confidence=0.9)
+
+
+def keep_panels_open(vision):
+    """Reopens the stash and the cube on Synthesis if either is not on the screen."""
+    if (vision.is_image_present('stash_title.png', confidence=0.9)
+            and vision.is_image_present('synthesis_header.png', confidence=0.9)):
+        return
+    # The icons also close a panel, so a tooltip must not hide an open one
+    vision.move_away()
+    time.sleep(0.5)
+    stash = open_stash(vision)
+    cube = open_cube(vision) and select_recipe(vision, SYNTHESIS)
+    logging.info(f"Opening the panels: stash {'open' if stash else 'failed'}, synthesis {'open' if cube else 'failed'}.")

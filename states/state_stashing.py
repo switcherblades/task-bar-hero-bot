@@ -8,6 +8,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from state_machine import BotState, Controller
 import config
+from states.panels import open_stash
 
 class StateStashing(BotState):
     """Stashing state: offloads items to stash tabs and checks capacity."""
@@ -49,6 +50,7 @@ class StateStashing(BotState):
             print("Warning: Could not find or click 'stash_all_btn.png'. Proceeding anyway.")
 
     def execute(self):
+        open_stash(self.controller.vision)
         # Go through the tabs until the inventory is empty
         for i in range(1, 8):
             if self.controller.vision.inventory_count() == 0:

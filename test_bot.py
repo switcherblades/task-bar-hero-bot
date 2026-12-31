@@ -12,7 +12,7 @@ from PIL import Image
 
 import config
 from states.state_looting import StateLooting
-from states.panels import open_portal
+from states.panels import keep_panels_open, open_portal
 from states.state_plague import StatePlague
 from states.state_stashing import StateStashing
 from states.state_synthesis import StateSynthesis
@@ -135,7 +135,7 @@ class StateTest(unittest.TestCase):
     def controller(self, find_and_click, items=0, cube=9):
         self.states, self.plague = [], False
         return SimpleNamespace(
-            vision=SimpleNamespace(find_and_click=find_and_click, is_image_present=lambda *a, **k: False, close_popups=lambda: False,
+            vision=SimpleNamespace(find_and_click=find_and_click, is_image_present=lambda *a, **k: False, close_popups=lambda: False, move_away=lambda: None,
                                    inventory_count=lambda: items() if callable(items) else items, cube_count=lambda: cube() if callable(cube) else cube),
             ui=SimpleNamespace(update_status=lambda text: None, plague_enabled=lambda: self.plague),
             change_state=self.states.append,
@@ -224,6 +224,24 @@ class StateTest(unittest.TestCase):
         vision = SimpleNamespace(find_and_click=lambda name, **k: clicks.append(name), is_image_present=lambda *a, **k: len(clicks) > 1)
         self.assertTrue(open_portal(vision))
         self.assertEqual(clicks, ["portal_icon.png"] * 2)
+
+    def test_reopens_only_what_is_closed(self, _):
+        for stash, cube, recipe, expected in (
+            (True, True, "synthesis_header.png", []),
+            (False, True, "synthesis_header.png", ["hero_title.png"]),
+            (True, False, "synthesis_header.png", ["cube_icon.png"]),
+            (True, True, "corrosion_header.png", ["cube_title.png"] * 2),
+        ):
+            panels, clicks = {"stash": stash, "cube": cube, "recipe": recipe}, []
+
+            def click(name, **k):
+                clicks.append(name)
+                panels.update({"hero_title.png": {"stash": True}, "cube_icon.png": {"cube": True},
+                               "cube_title.png": {"recipe": "synthesis_header.png"}}[name])
+            keep_panels_open(SimpleNamespace(
+                find_and_click=click, move_away=lambda: None, cube_count=lambda: 0 if panels["cube"] else None,
+                is_image_present=lambda name, **k: panels["stash"] if name == "stash_title.png" else panels["cube"] and panels["recipe"] == name))
+            self.assertEqual(clicks, expected)
 
     def test_refused_entry_is_not_reported_as_entered(self, _):
         with self.assertLogs(level="INFO") as logs:
