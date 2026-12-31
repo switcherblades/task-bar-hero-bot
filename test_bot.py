@@ -12,7 +12,7 @@ import pyautogui
 from PIL import Image
 
 import config
-from states.state_looting import StateLooting
+from states.state_looting import StateLooting, vary
 from states.panels import keep_panels_open, open_portal
 from states.state_plague import StatePlague
 from states.state_rift import StateRift
@@ -191,6 +191,11 @@ class StateTest(unittest.TestCase):
         clicks = []
         StateSynthesis(self.controller(lambda name, **k: clicks.append(name) or True)).synthesize_category("cat_equipment.png")
         self.assertEqual(clicks.count("synthesize_blue_btn.png"), config.MAX_SYNTHESIS_PER_CATEGORY)
+
+    def test_intervals_vary_but_never_exceed_the_setting(self, _):
+        values = [vary(100) for _ in range(1000)]
+        self.assertGreater(len(set(values)), 900)
+        self.assertTrue(all(70 <= value <= 100 for value in values))
 
     def test_stashes_only_after_interval(self, _):
         state = StateLooting(self.controller(lambda name, **k: False))
