@@ -59,9 +59,11 @@ class StateLooting(BotState):
             self.controller.change_state("STATE_STASHING")
             return
         
-        # 2. Stash on a timer: spotting a full inventory by image gave constant false alarms
-        if current_time - self.last_stash_time >= config.STASH_INTERVAL:
-            logging.info("Stash interval reached.")
+        # 2. Stash on a timer, or sooner if the inventory is full
+        since_stash = current_time - self.last_stash_time
+        if since_stash >= config.STASH_INTERVAL or (
+                since_stash >= config.FULL_INVENTORY_INTERVAL and self.controller.vision.is_inventory_full()):
+            logging.info("Time to stash the inventory.")
             self.controller.change_state("STATE_STASHING")
 
         # Throttle CPU usage

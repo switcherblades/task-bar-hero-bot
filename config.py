@@ -6,7 +6,9 @@ CONFIDENCE: float = 0.7
 DELAY_BETWEEN_ACTIONS: float = 0.3
 DEBUG_MODE: bool = True
 STASH_INTERVAL: int = 120  # seconds of looting between stash runs
+FULL_INVENTORY_INTERVAL: int = 30  # shortest gap between stash runs while the inventory is full
 MAX_SYNTHESIS_PER_CATEGORY: int = 50
+GAME_TITLE: str = 'TaskBarHero'  # the bot only looks and clicks inside this window
 
 @dataclass
 class Images:

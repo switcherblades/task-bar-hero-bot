@@ -61,7 +61,18 @@ This project is a State Machine-based automation bot built in Python, using Comp
    sudo -E venv/bin/python main.py
    ```
 
+5. **Optional: game in its own scalable window**:
+   The bot moves the real mouse, so it gets in the way of other work. To keep it off your desktop, run the game on a virtual screen (needs `sudo apt install xvfb`):
+   ```bash
+   venv/bin/python game_view.py
+   ```
+   Set the game's Steam launch options to `DISPLAY=:9 %command%`, start the game, then start the bot on the same screen:
+   ```bash
+   sudo -E DISPLAY=:9 venv/bin/python main.py
+   ```
+   Clear the launch options to get the game back on the desktop.
+
 ## Hotkeys & Usage
 - **F8**: Start / Pause the bot.
-- **F9**: Hard Exit the bot.
-- **Failsafe**: Slam your mouse cursor into any of the 4 corners of the screen to immediately kill the script.
+- **F9**: Hard Exit the bot. Closing the status window does the same.
+- **Failsafe**: Slam your mouse cursor into any of the 4 corners of the screen to stop the bot. It restarts paused after 5 seconds.

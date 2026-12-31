@@ -3,8 +3,36 @@ import pyautogui
 import cv2
 import numpy as np
 import os
+import sys
 import config
 from typing import Optional, Tuple
+
+class BotInterrupted(Exception):
+    """Raised when the user pauses or exits the bot while a state is still working."""
+
+def game_region() -> Optional[Tuple[int, int, int, int]]:
+    """Returns the game window as (left, top, width, height), or None if it is not open."""
+    if not sys.platform.startswith('linux'):
+        for window in pyautogui.getWindowsWithTitle(config.GAME_TITLE):
+            if window.title == config.GAME_TITLE:
+                return (window.left, window.top, window.width, window.height)
+        return None
+
+    from Xlib.display import Display
+    display = Display()
+    try:
+        root = display.screen().root
+        clients = root.get_full_property(display.intern_atom('_NET_CLIENT_LIST'), 0)
+        # The virtual screen of game_view.py has no window manager, hence no client list
+        windows = [display.create_resource_object('window', i) for i in clients.value] if clients else root.query_tree().children
+        for window in windows:
+            if window.get_wm_name() == config.GAME_TITLE:
+                size = window.get_geometry()
+                corner = root.translate_coords(window, 0, 0)
+                return (corner.x, corner.y, size.width, size.height)
+        return None
+    finally:
+        display.close()
 
 class VisionManager:
     """Manages screen scanning and clicking operations."""
@@ -17,6 +45,8 @@ class VisionManager:
             image_dir (str): Directory containing the template images.
         """
         self.image_dir = image_dir
+        # Checked before every search and click, so F8/F9 work in the middle of a long state
+        self.interrupted = lambda: False
         # Ensure PyAutoGUI has failsafe enabled (moving mouse to corner raises Exception)
         pyautogui.FAILSAFE = True
         
@@ -52,13 +82,23 @@ class VisionManager:
         except Exception as e:
             print(f"Debug image rendering failed: {e}")
 
+    def _stop_if_interrupted(self):
+        if self.interrupted():
+            raise BotInterrupted()
+
     def _locate(self, image_path: str, confidence: float, grayscale: bool = False) -> Optional[Tuple[int, int, int, int]]:
         """Returns the best match as (left, top, width, height), or None if it scores below confidence."""
+        self._stop_if_interrupted()
+        region = game_region()
+        if region is None:
+            return None
+        left, top = max(region[0], 0), max(region[1], 0)
         # locateOnScreen returns the first match, which confuses look-alikes such as the stash tab numbers
         template = cv2.imread(image_path)
         if template is None:
             raise FileNotFoundError(image_path)
-        screen = cv2.cvtColor(np.array(pyautogui.screenshot()), cv2.COLOR_RGB2BGR)
+        screen = np.array(pyautogui.screenshot())[top:region[1] + region[3], left:region[0] + region[2]]
+        screen = cv2.cvtColor(screen, cv2.COLOR_RGB2BGR)
         if grayscale:
             template = cv2.cvtColor(template, cv2.COLOR_BGR2GRAY)
             screen = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
@@ -66,7 +106,7 @@ class VisionManager:
         if score < confidence:
             return None
         height, width = template.shape[:2]
-        return (x, y, width, height)
+        return (left + x, top + y, width, height)
 
     def find_and_click(self, image_name: str, confidence: Optional[float] = None, offset_x: int = 0, offset_y: int = 0, grayscale: bool = False) -> bool:
         """
@@ -93,10 +133,13 @@ class VisionManager:
                 
                 # Get the center of the bounding box
                 center_x, center_y = pyautogui.center(box)
+                self._stop_if_interrupted()
                 # Added duration to humanize click and ensure game engine registers it
                 pyautogui.click(center_x + offset_x, center_y + offset_y, duration=0.15)
                 return True
             return False
+        except (BotInterrupted, pyautogui.FailSafeException):
+            raise
         except Exception as e:
             print(f"Error finding image {image_name}: {e}")
             return False
@@ -123,6 +166,17 @@ class VisionManager:
                 self._draw_debug_box(box, image_name)
                 return True
             return False
+        except (BotInterrupted, pyautogui.FailSafeException):
+            raise
         except Exception as e:
             print(f"Error finding image {image_name}: {e}")
             return False
+
+    def is_inventory_full(self) -> bool:
+        """Checks whether the last inventory slot is taken. False if the hero panel is not visible."""
+        box = self._locate(f"{self.image_dir}hero_title.png", 0.8)
+        if box is None:
+            return False
+        # The last slot sits at a fixed offset from the title; an empty one is almost black (max 24, items 229+)
+        slot = pyautogui.screenshot(region=(box[0] + 150, box[1] + 286, 29, 29))
+        return bool(np.array(slot).max() > 100)

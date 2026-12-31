@@ -7,6 +7,7 @@ import logging
 import traceback
 from state_machine import Controller, BotState
 from ui_overlay import OverlayUI
+from vision_engine import BotInterrupted
 import config
 from states.state_looting import StateLooting
 from states.state_stashing import StateStashing
@@ -28,8 +29,8 @@ is_running = True
 # Failsafe: Move mouse to any corner of the screen to abort the script
 pyautogui.FAILSAFE = True
 
-def setup_hotkeys():
-    """Sets up global hotkeys for pausing and exiting the bot."""
+def setup_hotkeys(root):
+    """Sets up global hotkeys for pausing and exiting the bot. Closing the status window exits too."""
     
     def toggle_pause():
         global is_paused
@@ -43,6 +44,7 @@ def setup_hotkeys():
 
     keyboard.add_hotkey('F8', toggle_pause)
     keyboard.add_hotkey('F9', hard_exit)
+    root.protocol('WM_DELETE_WINDOW', hard_exit)
     logging.info("Hotkeys setup: F8 (Start/Pause), F9 (Exit)")
 
 class IdleState(BotState):
@@ -75,7 +77,13 @@ def run_bot():
     initial_state = IdleState(controller)
     controller.change_state(initial_state)
     
-    setup_hotkeys()
+    setup_hotkeys(controller.ui.root)
+
+    def interrupted():
+        controller.ui.root.update()
+        return is_paused or not is_running
+
+    controller.vision.interrupted = interrupted
     
     logging.info("Bot initialized. Press F8 to start.")
     controller.ui.update_status("Paused (Press F8)")
@@ -91,11 +99,14 @@ def run_bot():
                 # Thread-safe edge detection for unpausing
                 if was_paused:
                     was_paused = False
-                    # Explicitly transition into the first working state when unpaused
-                    controller.change_state("STATE_LOOTING")
+                    # Empty the inventory first: it may already be full
+                    controller.change_state("STATE_STASHING")
                     
                 # Normal execution tick
-                controller.tick()
+                try:
+                    controller.tick()
+                except BotInterrupted:
+                    continue
                 time.sleep(config.DELAY_BETWEEN_ACTIONS)
             else:
                 was_paused = True

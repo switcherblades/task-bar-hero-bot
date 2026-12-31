@@ -53,12 +53,8 @@ class StateStashing(BotState):
         for i in range(1, 8):
             self.process_tab(f'tab_{i}.png')
             
-        # Capacity Check on the 3rd tab
-        print("Checking stash capacity in tab 3...")
-        is_space_available = self.controller.vision.is_image_present(
-            'stash_tab3_mid_slot_empty.png', 
-            confidence=0.9
-        )
+        # Items left in the inventory after all seven tabs mean the stash is full
+        is_space_available = not self.controller.vision.is_inventory_full()
         
         # State Transition based on capacity
         if self.controller.maintenance_mode:
@@ -68,7 +64,7 @@ class StateStashing(BotState):
             print("Stash has free space. Returning to looting.")
             self.controller.change_state("STATE_LOOTING")
         else:
-            print("Stash is filling up (mid slot occupied). Moving to synthesis.")
+            print("Stash is full (items left in the inventory). Moving to synthesis.")
             self.controller.change_state("STATE_SYNTHESIS")
 
     def exit(self):
