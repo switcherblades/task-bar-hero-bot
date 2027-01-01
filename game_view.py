@@ -16,7 +16,7 @@ import config
 
 SCREEN = config.VIRTUAL_SCREEN
 SIZE = (970, 892)  # the game window has a fixed size
-FRAME_MS = 50
+FRAME_MS = 200  # at 50 the redrawing took most of a CPU core from the desktop and made it stutter
 
 
 def start_screen():
