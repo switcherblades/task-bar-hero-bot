@@ -46,6 +46,10 @@ class StateSynthesis(BotState):
         else:
             logging.warning(f"Could not find category '{category_name}'. Proceeding anyway.")
 
+        # The level button's tooltip opens under the mouse and takes the click meant for Auto Fill
+        self.controller.vision.move_away()
+        time.sleep(0.5)
+
         # Capped so a synthesis that never consumes its items cannot loop forever
         for _ in range(config.MAX_SYNTHESIS_PER_CATEGORY):
             # Locate and click 'auto_fill_btn.png'

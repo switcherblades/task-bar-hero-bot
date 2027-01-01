@@ -224,6 +224,13 @@ class StateTest(unittest.TestCase):
         StateStashing(self.controller(lambda name, **k: True, 21)).execute()
         self.assertEqual(self.states, ["STATE_SYNTHESIS"])
 
+    def test_synthesis_moves_the_mouse_off_the_tooltip_before_auto_fill(self, _):
+        actions = []
+        controller = self.controller(lambda name, **k: actions.append(name) or True, cube=8)
+        controller.vision.move_away = lambda: actions.append("move_away")
+        StateSynthesis(controller).synthesize_category("cat_equipment.png")
+        self.assertEqual(actions[:4], ["dropdown_btn.png", "cat_equipment.png", "move_away", "auto_fill_btn.png"])
+
     def test_synthesis_needs_nine_items(self, _):
         clicks = []
         StateSynthesis(self.controller(lambda name, **k: clicks.append(name) or True, cube=8)).synthesize_category("cat_equipment.png")
