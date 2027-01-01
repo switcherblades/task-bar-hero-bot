@@ -25,6 +25,7 @@ class StateLooting(BotState):
         self.last_action_time = time.time()
         self.last_maintenance_time = time.time()
         self.last_plague_check = 0.0
+        self.last_plague_target = None
         self.last_rift_time = 0.0
         self.last_hard_click_time = time.time()
         self.next_hard_click_interval = random.randint(300, 600)
@@ -84,8 +85,10 @@ class StateLooting(BotState):
         # Before synthesis, which uses up the same items
         if not self.controller.ui.plague_enabled():
             self.last_plague_check = 0.0  # check at once when it is switched on
-        elif current_time - self.last_plague_check >= self.next_plague_interval:
+        elif (current_time - self.last_plague_check >= self.next_plague_interval
+              or self.controller.ui.plague_target() != self.last_plague_target):
             self.last_plague_check = current_time
+            self.last_plague_target = self.controller.ui.plague_target()
             self.next_plague_interval = vary(config.PLAGUE_INTERVAL)
             self.controller.change_state("STATE_PLAGUE")
             return

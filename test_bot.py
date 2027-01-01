@@ -172,11 +172,11 @@ class VisionTest(unittest.TestCase):
 @patch("time.sleep")
 class StateTest(unittest.TestCase):
     def controller(self, find_and_click, items=0, cube=9):
-        self.states, self.plague, self.rift = [], False, False
+        self.states, self.plague, self.rift, self.target = [], False, False, 200
         return SimpleNamespace(
             vision=SimpleNamespace(find_and_click=find_and_click, is_image_present=lambda *a, **k: False, close_popups=lambda: False, move_away=lambda: None, rift_ready=lambda: self.rift,
                                    inventory_count=lambda: items() if callable(items) else items, cube_count=lambda: cube() if callable(cube) else cube),
-            ui=SimpleNamespace(update_status=lambda text: None, plague_enabled=lambda: self.plague),
+            ui=SimpleNamespace(update_status=lambda text: None, plague_enabled=lambda: self.plague, plague_target=lambda: self.target),
             change_state=self.states.append,
             maintenance_mode=False,
             rift_return_at=None,
@@ -247,10 +247,11 @@ class StateTest(unittest.TestCase):
             self.assertEqual("auto_fill_btn.png" in clicks, opens)
             self.assertEqual(self.states, ["STATE_LOOTING"])
 
-    def run_plague(self, contamination, inside, grades=(), after=None, portal=True, materials=True, cube=0):
+    def run_plague(self, contamination, inside, grades=(), after=None, portal=True, materials=True, cube=0, target=200):
         """Runs one check and returns the images clicked. `grades` are the successive fills of the cube."""
         clicks, readings, fills = [], iter([contamination, after if after is not None else contamination]), iter(grades)
         controller = self.controller(lambda name, **k: clicks.append(name) or True, cube=cube)
+        self.target = target
         controller.vision.is_image_present = lambda name, **k: {
             "plague_node.png": not inside, "autofill_materials.png": materials}.get(name, portal)
         controller.vision.contamination = lambda: next(readings)
@@ -304,7 +305,7 @@ class StateTest(unittest.TestCase):
         good = ["green"] * 5 + ["blue"] * 4
         self.assertEqual(self.run_plague(100, True, [good, good]).count("corrode_btn.png"), 2)
         self.assertEqual(self.run_plague(300, True, [good]).count("corrode_btn.png"), 0)
-        self.assertEqual(self.run_plague(100, True, [good] * 99).count("corrode_btn.png"), config.MAX_CORROSIONS)
+        self.assertEqual(self.run_plague(100, True, [good] * 99, target=500).count("corrode_btn.png"), config.MAX_CORROSIONS)
         self.assertEqual(self.run_plague(100, True, [good] * 9, cube=9).count("corrode_btn.png"), 1)  # never finishes
         self.assertIn("cat_materials.png", self.run_plague(100, True, [good]))
         self.assertNotIn("corrode_btn.png", self.run_plague(100, True, [good], materials=False))
@@ -328,6 +329,25 @@ class StateTest(unittest.TestCase):
         self.assertTrue(config.CHEST_DELAY[0] <= delays[0] <= config.CHEST_DELAY[1], delays)
         self.assertEqual([line for line in logs.output if "Clicked" in line],
                          ["INFO:root:Clicked blue_chest.png.", "INFO:root:Clicked gold_chest.png."])
+
+    def test_slider_sets_when_to_enter_and_how_much_to_burn(self, _):
+        good = [["blue"] * 9] * 99
+        self.assertIn("plague_node.png", self.run_plague(120, inside=False, target=120))
+        self.assertNotIn("plague_node.png", self.run_plague(300, inside=False, target=400))
+        for contamination, target, burns in ((120, 100, 0), (120, 130, 1), (120, 200, 3)):
+            self.assertEqual(self.run_plague(contamination, False, good, target=target).count("corrode_btn.png"), burns)
+
+    def test_moving_the_slider_checks_at_once(self, _):
+        state = StateLooting(self.controller(lambda name, **k: False))
+        self.plague = True
+        state.enter()
+        state.execute()
+        state.execute()
+        self.assertEqual(self.states, ["STATE_PLAGUE"])
+        self.target = 120
+        state.execute()
+        state.execute()
+        self.assertEqual(self.states, ["STATE_PLAGUE"] * 2)
 
     def test_plague_check_follows_the_checkbox(self, _):
         state = StateLooting(self.controller(lambda name, **k: False))

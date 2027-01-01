@@ -17,7 +17,7 @@ class OverlayUI:
         self.root.attributes("-alpha", 0.8)
         
         # Position the window
-        self.root.geometry("250x75+10+10")
+        self.root.geometry("250x125+10+10")
         
         # Configure window background
         self.root.configure(bg='black')
@@ -35,10 +35,21 @@ class OverlayUI:
         self.plaguelands = tk.BooleanVar(value=config.PLAGUELANDS)
         tk.Checkbutton(self.root, text="Plaguelands", variable=self.plaguelands, fg="white", bg="black",
                        selectcolor="black", activebackground="black", activeforeground="white").pack()
+        self.target = config.PLAGUE_ENTER_AT
+        self.slider = tk.Scale(self.root, label="Enter at contamination:", from_=config.PLAGUE_LEAVE_AT, to=500, resolution=10,
+                               orient="horizontal", length=220, fg="white", bg="black", troughcolor="#444", highlightthickness=0)
+        self.slider.set(self.target)
+        # Not read while it is being dragged, so that the bot does not act on a passing value
+        self.slider.bind("<ButtonRelease-1>", lambda event: setattr(self, "target", self.slider.get()))
+        self.slider.pack()
 
     def plague_enabled(self) -> bool:
         """Whether the user lets the bot switch between the Plaguelands and Torment 3-9."""
         return self.plaguelands.get()
+
+    def plague_target(self) -> int:
+        """Contamination at which the user wants the bot to enter the Plaguelands."""
+        return self.target
 
     def update_status(self, text: str):
         """

@@ -13,10 +13,11 @@ RIFT_RETURN_DELAY: int = 90  # seconds; the game does not let the heroes back in
 PANEL_CHECK_INTERVAL: int = 10  # seconds between checks that the stash and Synthesis are open
 PLAGUELANDS: bool = False  # initial state of the checkbox in the status window
 PLAGUE_INTERVAL: int = 1800  # seconds between contamination checks, at most (varied by up to 30%)
-PLAGUE_ENTER_AT: int = 200  # enter the Plaguelands at this contamination, top it up below it
+PLAGUE_ENTER_AT: int = 200  # initial position of the slider: enter the Plaguelands at this contamination, top it up below it
 PLAGUE_LEAVE_AT: int = 50  # leave for Torment 3-9 below this
 CORROSION_GRADES = ('gray', 'green', 'blue')  # colours of the materials Corrosion may burn
 MAX_CORROSIONS: int = 10  # per check, 9 materials each
+CORROSION_GAIN: int = 28  # contamination from one Corrosion, at least
 VIRTUAL_SCREEN: str = ':9'  # where game_view.py shows the game
 # Confidence per chest image. Chests look different in the Plaguelands; at 0.7 those also match hero equipment
 CHESTS: Dict[str, float] = {

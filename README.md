@@ -76,4 +76,4 @@ This project is a State Machine-based automation bot built in Python, using Comp
 - **F9**: Hard Exit the bot. Closing the status window does the same.
 - **Failsafe**: Slam your mouse cursor into any of the 4 corners of the screen to stop the bot. It restarts paused after 5 seconds.
 
-The **Plaguelands** checkbox in the status window lets the bot switch between the Plaguelands and Torment 3-9 and burn gray, green and blue materials (never equipment) with Corrosion to stay there. It is off by default; the limits are in `config.py`.
+The **Plaguelands** checkbox in the status window lets the bot switch between the Plaguelands and Torment 3-9 and burn gray, green and blue materials (never equipment) with Corrosion to stay there. It is off by default. The slider under it sets the contamination at which the bot enters the Plaguelands; below it the bot burns materials, as many as are needed. It starts at 200; the limits are in `config.py`.

@@ -1,5 +1,6 @@
 """State for switching between the Plaguelands and Torment 3-9."""
 import logging
+import math
 import time
 
 import config
@@ -26,8 +27,8 @@ class StatePlague(BotState):
         # The marker is replaced by a flag while the heroes are there
         return contamination, not vision.is_image_present('plague_node.png', confidence=0.97)
 
-    def corrode(self):
-        """Burns the materials Auto Fill offers, never equipment, as long as every one is of an allowed grade."""
+    def corrode(self, missing: int):
+        """Burns the materials Auto Fill offers, never equipment, until the missing contamination is made up or one is not of an allowed grade."""
         vision = self.controller.vision
         if not (open_cube(vision) and select_recipe(vision, CORROSION)):
             logging.warning("Could not open Corrosion.")
@@ -43,7 +44,7 @@ class StatePlague(BotState):
             logging.warning("Could not set Corrosion to materials only.")
             select_recipe(vision, SYNTHESIS)
             return
-        for _ in range(config.MAX_CORROSIONS):
+        for _ in range(min(config.MAX_CORROSIONS, math.ceil(missing / config.CORROSION_GAIN))):
             vision.find_and_click('cube_title.png', confidence=0.9, offset_x=-62, offset_y=266)  # Auto Fill
             time.sleep(0.7)
             grades = vision.cube_grades()
@@ -68,8 +69,9 @@ class StatePlague(BotState):
 
     def execute(self):
         portal = self.read_portal()
-        if portal and portal[0] < config.PLAGUE_ENTER_AT:
-            self.corrode()
+        target = self.controller.ui.plague_target()
+        if portal and portal[0] < target:
+            self.corrode(target - portal[0])
             portal = self.read_portal()
         if portal is None:
             logging.warning("Could not read the portal. Staying on this stage.")
@@ -95,7 +97,7 @@ class StatePlague(BotState):
     def choose_stage(self, contamination: int, inside: bool):
         vision = self.controller.vision
         logging.info(f"Contamination {contamination}, {'in' if inside else 'outside'} the Plaguelands.")
-        if contamination >= (config.PLAGUE_LEAVE_AT if inside else config.PLAGUE_ENTER_AT):
+        if contamination >= (config.PLAGUE_LEAVE_AT if inside else self.controller.ui.plague_target()):
             if not inside:
                 self.enter_plaguelands()
             return
