@@ -72,7 +72,7 @@ This project is a State Machine-based automation bot built in Python, using Comp
    Clear the launch options to get the game back on the desktop.
 
 ## Hotkeys & Usage
-- **F8**: Start / Pause the bot.
+- **F8**, or the button in the status window: Start / Pause the bot.
 - **F9**: Hard Exit the bot. Closing the status window does the same.
 - **Failsafe**: Slam your mouse cursor into any of the 4 corners of the screen to stop the bot. It restarts paused after 5 seconds.
 

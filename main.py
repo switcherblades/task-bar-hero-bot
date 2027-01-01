@@ -41,8 +41,8 @@ is_running = True
 # Failsafe: Move mouse to any corner of the screen to abort the script
 pyautogui.FAILSAFE = True
 
-def setup_hotkeys(root):
-    """Sets up global hotkeys for pausing and exiting the bot. Closing the status window exits too."""
+def setup_hotkeys(ui):
+    """Sets up global hotkeys for pausing and exiting the bot. The button in the status window pauses too, closing it exits."""
     
     def toggle_pause():
         global is_paused
@@ -56,7 +56,8 @@ def setup_hotkeys(root):
 
     keyboard.add_hotkey('F8', toggle_pause)
     keyboard.add_hotkey('F9', hard_exit)
-    root.protocol('WM_DELETE_WINDOW', hard_exit)
+    ui.pause_button.config(command=toggle_pause)
+    ui.root.protocol('WM_DELETE_WINDOW', hard_exit)
     logging.info("Hotkeys setup: F8 (Start/Pause), F9 (Exit)")
 
 class IdleState(BotState):
@@ -91,7 +92,7 @@ def run_bot():
     initial_state = IdleState(controller)
     controller.change_state(initial_state)
     
-    setup_hotkeys(controller.ui.root)
+    setup_hotkeys(controller.ui)
 
     def interrupted():
         controller.ui.root.update()
@@ -100,6 +101,7 @@ def run_bot():
     controller.vision.interrupted = interrupted
     
     logging.info("Bot initialized. Press F8 to start.")
+    controller.ui.show_paused(True)
     controller.ui.update_status("Paused (Press F8)")
     
     was_paused = True
@@ -113,6 +115,7 @@ def run_bot():
                 # Thread-safe edge detection for unpausing
                 if was_paused:
                     was_paused = False
+                    controller.ui.show_paused(False)
                     # Empty the inventory first: it may already be full
                     controller.change_state("STATE_STASHING")
                     
@@ -126,6 +129,7 @@ def run_bot():
                 was_paused = True
                 # Maintain the paused status on UI
                 if controller.ui.status_label.cget("text") != "Status: Paused (Press F8)":
+                    controller.ui.show_paused(True)
                     controller.ui.update_status("Paused (Press F8)")
                 time.sleep(0.1) # Short sleep to prevent high CPU usage when paused
                 

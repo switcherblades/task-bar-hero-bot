@@ -17,7 +17,7 @@ class OverlayUI:
         self.root.attributes("-alpha", 0.8)
         
         # Position the window
-        self.root.geometry("250x125+10+10")
+        self.root.geometry("250x160+10+10")
         
         # Configure window background
         self.root.configure(bg='black')
@@ -42,6 +42,13 @@ class OverlayUI:
         # Not read while it is being dragged, so that the bot does not act on a passing value
         self.slider.bind("<ButtonRelease-1>", lambda event: setattr(self, "target", self.slider.get()))
         self.slider.pack()
+        self.pause_button = tk.Button(self.root, width=12, fg="white", bg="#444", activeforeground="white", activebackground="#666",
+                                      highlightthickness=0)
+        self.pause_button.pack(pady=4)
+
+    def show_paused(self, paused: bool):
+        """Labels the button with what it will do."""
+        self.pause_button.config(text="Start (F8)" if paused else "Stop (F8)")
 
     def plague_enabled(self) -> bool:
         """Whether the user lets the bot switch between the Plaguelands and Torment 3-9."""
