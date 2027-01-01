@@ -11,6 +11,12 @@ from states.panels import CORROSION, SYNTHESIS, open_cube, open_portal, select_r
 class StatePlague(BotState):
     """Tops up contamination with the cube's Corrosion recipe and picks the stage it is enough for."""
 
+    MAX_RETRIES = 5
+
+    def __init__(self, controller):
+        super().__init__(controller)
+        self.failures = 0
+
     def enter(self):
         self.controller.ui.update_status("Plaguelands")
 
@@ -73,8 +79,12 @@ class StatePlague(BotState):
         if portal and portal[0] < target:
             self.corrode(target - portal[0])
             portal = self.read_portal()
+        self.failures = self.failures + 1 if portal is None else 0
+        self.controller.plague_retry_at = time.time() + 60 if 0 < self.failures <= self.MAX_RETRIES else None
         if portal is None:
             logging.warning("Could not read the portal. Staying on this stage.")
+            if self.failures > self.MAX_RETRIES:
+                self.failures = 0
         else:
             self.choose_stage(*portal)
             self.controller.vision.move_away()

@@ -180,6 +180,7 @@ class StateTest(unittest.TestCase):
             change_state=self.states.append,
             maintenance_mode=False,
             rift_return_at=None,
+            plague_retry_at=None,
         )
 
     def test_synthesis_stops_when_button_missing(self, _):
@@ -348,6 +349,31 @@ class StateTest(unittest.TestCase):
         state.execute()
         state.execute()
         self.assertEqual(self.states, ["STATE_PLAGUE"] * 2)
+
+    def test_unreadable_portal_is_checked_again_in_a_minute(self, _):
+        controller = self.controller(lambda name, **k: False)
+        self.plague = True
+        looting, plague = StateLooting(controller), StatePlague(controller)
+        looting.enter()
+        now = time.time()
+        with patch("time.time", side_effect=lambda: now), patch("pyautogui.moveRel"), patch("pyautogui.press"):
+            def checks_after(seconds):
+                nonlocal now
+                now += seconds
+                self.states.clear()
+                looting.execute()
+                return "STATE_PLAGUE" in self.states
+            self.assertTrue(checks_after(0))
+            for _ in range(StatePlague.MAX_RETRIES):
+                plague.execute()
+                self.assertFalse(checks_after(30))
+                self.assertTrue(checks_after(31))
+            plague.execute()  # gives up until the next regular check
+            self.assertFalse(checks_after(61))
+            self.assertTrue(checks_after(config.PLAGUE_INTERVAL))
+            plague.read_portal = lambda: (300, True)
+            plague.execute()
+            self.assertFalse(checks_after(61))
 
     def test_plague_check_follows_the_checkbox(self, _):
         state = StateLooting(self.controller(lambda name, **k: False))

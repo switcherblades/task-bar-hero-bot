@@ -45,6 +45,7 @@ class Controller:
         self.state_factory = {}
         self.maintenance_mode = False
         self.rift_return_at = None  # when to go back to the Plaguelands after a rift
+        self.plague_retry_at = None  # when to repeat a contamination check that could not read the portal
         
         self.ui.update_status("Controller Ready")
 

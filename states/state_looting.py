@@ -83,10 +83,12 @@ class StateLooting(BotState):
             return
         
         # Before synthesis, which uses up the same items
+        plague_retry_at = self.controller.plague_retry_at
         if not self.controller.ui.plague_enabled():
             self.last_plague_check = 0.0  # check at once when it is switched on
         elif (current_time - self.last_plague_check >= self.next_plague_interval
-              or self.controller.ui.plague_target() != self.last_plague_target):
+              or self.controller.ui.plague_target() != self.last_plague_target
+              or (plague_retry_at and current_time >= plague_retry_at)):
             self.last_plague_check = current_time
             self.last_plague_target = self.controller.ui.plague_target()
             self.next_plague_interval = vary(config.PLAGUE_INTERVAL)
