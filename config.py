@@ -26,6 +26,7 @@ CHESTS: Dict[str, float] = {
     'brown_chest_plague.png': 0.9,
     'gold_chest.png': 0.9,  # from a Shining Rift
 }
+CHEST_DELAY = (0.5, 3.0)  # seconds between seeing a chest and clicking it, picked at random
 GAME_TITLE: str = 'TaskBarHero'  # the bot only looks and clicks inside this window
 
 @dataclass

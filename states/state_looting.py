@@ -51,10 +51,12 @@ class StateLooting(BotState):
             keep_panels_open(self.controller.vision)
         
         # 1. Farming: Search for and click chests
-        for chest, confidence in config.CHESTS.items():
-            if self.controller.vision.find_and_click(chest, confidence=confidence):
-                logging.info(f"Clicked {chest}.")
-                self.last_action_time = current_time
+        if any(self.controller.vision.is_image_present(chest, confidence=confidence) for chest, confidence in config.CHESTS.items()):
+            time.sleep(random.uniform(*config.CHEST_DELAY))
+            for chest, confidence in config.CHESTS.items():  # searched again: the chest may have moved
+                if self.controller.vision.find_and_click(chest, confidence=confidence):
+                    logging.info(f"Clicked {chest}.")
+                    self.last_action_time = current_time
             
         # Anti-AFK Check
         if current_time - self.last_action_time > self.next_wake_up_interval:

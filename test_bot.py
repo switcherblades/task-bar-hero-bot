@@ -306,11 +306,19 @@ class StateTest(unittest.TestCase):
             self.assertNotIn("corrode_btn.png", clicks)
             self.assertIn("back_arrow_btn.png", clicks)
 
-    def test_logs_every_clicked_chest(self, _):
-        state = StateLooting(self.controller(lambda name, **k: name in ("blue_chest.png", "gold_chest.png")))
+    def test_waits_before_clicking_and_logs_every_chest(self, sleep):
+        delays = []
+
+        def click(name, **k):
+            delays.append(sleep.call_args_list[-1].args[0])
+            return name in ("blue_chest.png", "gold_chest.png")
+        state = StateLooting(self.controller(click))
+        state.controller.vision.is_image_present = lambda name, **k: name in ("blue_chest.png", "stash_title.png", "synthesis_header.png")
         with self.assertLogs(level="INFO") as logs:
             state.enter()
             state.execute()
+        self.assertEqual(len(delays), len(config.CHESTS))
+        self.assertTrue(config.CHEST_DELAY[0] <= delays[0] <= config.CHEST_DELAY[1], delays)
         self.assertEqual([line for line in logs.output if "Clicked" in line],
                          ["INFO:root:Clicked blue_chest.png.", "INFO:root:Clicked gold_chest.png."])
 
